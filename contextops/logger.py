@@ -219,6 +219,33 @@ class Logger:
                 "by_model": [dict(r) for r in by_model],
             }
 
+    def hit_rates_by_model(self, limit: int = 1000) -> list[dict]:
+        """Per-model cache-hit aggregates over the last `limit` calls.
+
+        Returns rows with `model`, `calls`, `prompt_tokens`,
+        `cached_tokens`, and `mean_call_hit_rate` (mean of per-call
+        cached/prompt ratios; calls with zero prompt tokens are excluded
+        from the mean). Used by `contextops.calibrate`.
+        """
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT
+                    model,
+                    COUNT(*) AS calls,
+                    SUM(prompt_tokens) AS prompt_tokens,
+                    SUM(cached_tokens) AS cached_tokens,
+                    AVG(CASE WHEN prompt_tokens > 0
+                             THEN CAST(cached_tokens AS REAL) / prompt_tokens
+                        END) AS mean_call_hit_rate
+                FROM (SELECT * FROM calls ORDER BY id DESC LIMIT ?)
+                GROUP BY model
+                ORDER BY calls DESC
+                """,
+                (limit,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
     def recent(self, limit: int = 20) -> list[dict]:
         """Return the most recent N calls."""
         with self._connect() as conn:

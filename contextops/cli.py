@@ -1,4 +1,4 @@
-"""CLI: `contextops optimize / stats / recent / compare / eval`.
+"""CLI: `contextops optimize / calibrate / stats / recent / compare / eval`.
 
 Built with Click + Rich for nice tables.
 """
@@ -22,6 +22,12 @@ from rich.table import Table
 
 from contextops import __version__
 from contextops.access import Principal, TaggedContent, apply_access_policy
+from contextops.calibrate import (
+    MIN_CALLS,
+    calibrate as calibrate_model,
+    match_model,
+    observed_hit_rates,
+)
 from contextops.clients import EchoJudge, LiteLLMJudge
 from contextops.curator import CuratorConfig, DocumentChunk, curate as run_curate
 from contextops.dataset import DatasetItem, load as load_dataset
@@ -197,6 +203,121 @@ def stats(limit: int, db: str | None) -> None:
         for row in s["by_model"]:
             mtable.add_row(row["model"], str(row["n"]), f"${row['cost']:.4f}")
         console.print(mtable)
+
+
+@main.command()
+@click.option("--limit", default=1000, help="How many recent calls to aggregate")
+@click.option("--min-calls", default=MIN_CALLS, show_default=True,
+              help="Minimum logged calls per model before calibration is trusted")
+@click.option("--model", default=None, help="Show calibration detail for one model only")
+@click.option("--db", type=click.Path(), default=None, help="Custom DB path")
+@click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON")
+def calibrate(limit: int, min_calls: int, model: str | None, db: str | None,
+              as_json: bool) -> None:
+    """Calibrate the optimizer's cache-hit estimate from your own call log.
+
+    Aggregates the observed cache hit rate per model from the local SQLite
+    log (cached_tokens / prompt_tokens, token-weighted) and shows how it
+    compares to the built-in estimate. Use the calibrated config in code:
+
+        from contextops.calibrate import calibrate
+        result = calibrate("gpt-4o")
+        optimize(p, config=result.config)
+    """
+    logger = Logger(Path(db) if db else None)
+    observed = observed_hit_rates(logger, limit=limit)
+
+    if model is not None:
+        result = calibrate_model(
+            model, logger=logger, limit=limit, min_calls=min_calls
+        )
+        cal = result.calibration
+        matched = cal.model if cal else None
+        if not observed:
+            console.print(
+                "[yellow]No logged calls found.[/yellow] Log some traffic first "
+                "(e.g. via the OpenAI SDK patch or LiteLLM callback), then re-run."
+            )
+            return
+        if matched is None:
+            # Distinguish "unknown model" from "known but under min_calls".
+            candidate = match_model(model, observed)
+            if candidate is None:
+                console.print(
+                    f"[yellow]No logged calls for model [bold]{model}[/bold].[/yellow] "
+                    f"Logged models: {', '.join(observed)}"
+                )
+            else:
+                console.print(
+                    f"[yellow]{candidate.calls} logged calls for "
+                    f"[bold]{candidate.model}[/bold] < min_calls={min_calls}[/yellow] "
+                    "— not enough data to calibrate; the default estimate stays in effect."
+                )
+            return
+        observed = {matched: observed[matched]}
+
+    if as_json:
+        payload = {
+            "limit": limit,
+            "min_calls": min_calls,
+            "default_estimate": DEFAULT_CONFIG.optimized_hit_rate,
+            "models": [
+                {
+                    "model": c.model,
+                    "calls": c.calls,
+                    "prompt_tokens": c.prompt_tokens,
+                    "cached_tokens": c.cached_tokens,
+                    "token_weighted_hit_rate": c.token_weighted_hit_rate,
+                    "mean_call_hit_rate": c.mean_call_hit_rate,
+                    "calibratable": c.calls >= min_calls,
+                }
+                for c in observed.values()
+            ],
+        }
+        console.print_json(json.dumps(payload))
+        return
+
+    if not observed:
+        console.print(
+            "[yellow]No logged calls found.[/yellow] Log some traffic first "
+            "(e.g. via the OpenAI SDK patch or LiteLLM callback), then re-run."
+        )
+        return
+
+    table = Table(title=f"Observed cache hit rates (last {limit} calls)")
+    table.add_column("Model", style="bold")
+    table.add_column("Calls", justify="right")
+    table.add_column("Prompt tokens", justify="right")
+    table.add_column("Cached tokens", justify="right")
+    table.add_column("Observed hit rate", justify="right")
+    table.add_column("Per-call mean", justify="right")
+    table.add_column("Status")
+
+    for c in observed.values():
+        if c.calls >= min_calls:
+            status = "[green]calibratable[/green]"
+        else:
+            status = f"[yellow]need {min_calls - c.calls} more calls[/yellow]"
+        table.add_row(
+            c.model,
+            str(c.calls),
+            f"{c.prompt_tokens:,}",
+            f"{c.cached_tokens:,}",
+            f"{c.token_weighted_hit_rate:.1%}",
+            f"{c.mean_call_hit_rate:.1%}",
+            status,
+        )
+    console.print(table)
+
+    console.print(
+        f"\nBuilt-in estimate: [bold]{DEFAULT_CONFIG.optimized_hit_rate:.0%}[/bold] "
+        "(hardcoded). To use your observed rates instead:"
+    )
+    console.print(
+        "  [dim]from contextops.calibrate import calibrate\n"
+        '  result = calibrate("<model>")\n'
+        "  optimize(p, config=result.config)[/dim]"
+    )
 
 
 @main.command()

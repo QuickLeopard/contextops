@@ -3,6 +3,7 @@
 from importlib import metadata as _metadata
 
 from contextops.optimizer import optimize, reorder, count_tokens, estimate_cache_hit
+from contextops.calibrate import calibrate, CalibrationResult
 from contextops.logger import Logger, CallLog
 from contextops.eval import compare, evaluate, evaluate_ab
 from contextops.judge import list_metrics
@@ -23,6 +24,8 @@ __all__ = [
     "reorder",
     "count_tokens",
     "estimate_cache_hit",
+    "calibrate",
+    "CalibrationResult",
     "Logger",
     "CallLog",
     "compare",

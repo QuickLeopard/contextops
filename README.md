@@ -141,8 +141,9 @@ The flip side: on providers with automatic caching and no write surcharge,
 reordering is strictly downside-free — same tokens, same content, and the
 worst case is "no savings". To know which regime *you're* in, measure:
 run `python -m contextops_bench` against your provider, or watch
-`cached_tokens` in the local logger (`contextops stats`) after patching
-your SDK.
+`cached_tokens` in the local logger — `contextops calibrate` turns those
+logged calls into an observed hit rate you can feed back into the
+estimator (see [Usage §5](#5-calibrate-the-estimator-from-your-own-logs)).
 
 ---
 
@@ -158,7 +159,8 @@ your SDK.
 | **Local SQLite logger** | Every LLM call goes to `~/.contextops/calls.db`. Zero cloud. |
 | **Dataset loaders** | `.json`, `.jsonl`, `.csv` golden QA datasets. |
 | **RAG Curator** | Multi-signal filtering (similarity + recency + trust + dedup) of retrieved chunks before they reach the optimizer. |
-| **Rich CLI** | `optimize / curate / stats / recent / audit / compare / eval / reset` with tables and progress bars. |
+| **Rich CLI** | `optimize / calibrate / curate / stats / recent / audit / compare / eval / reset` with tables and progress bars. |
+| **Estimator calibration** | `contextops calibrate` replaces the built-in hit-rate estimate with the rate *observed* in your own call log (token-weighted, per model, refuses below 20 calls). |
 | **LiteLLM auto-log (opt)** | One line to auto-log every litellm call. `pip install "contextops[integrations]"` |
 | **OpenAI SDK patch (opt)** | One line to reorder + log every `openai.OpenAI().chat.completions.create` call. |
 | **Public benchmark dashboard** | Auto-generated HTML dashboard from `bench/results/*.summary.json` (cache/cost) and `*.curator_summary.json` (RAG curator: token/quality impact). |
@@ -190,7 +192,7 @@ git clone https://github.com/QuickLeopard/contextops.git
 cd contextops
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,integrations]"
-pytest                                          # 171 tests
+pytest                                          # 350+ tests
 python -m contextops_bench smoke               # offline smoke
 ```
 
@@ -326,6 +328,34 @@ report = evaluate(
 )
 print(report["aggregate"]["context_precision"])
 ```
+
+### 5. Calibrate the estimator from your own logs
+
+The optimizer's built-in hit-rate constants (~5% baseline / ~78% optimized)
+are estimates. Once you've logged some real traffic (via the OpenAI SDK
+patch or LiteLLM callback), replace them with what your workload actually
+achieves:
+
+```bash
+contextops calibrate            # observed hit rate per model, vs the default estimate
+contextops calibrate --json     # machine-readable
+```
+
+```python
+from contextops import optimize
+from contextops.calibrate import calibrate
+
+result = calibrate("gpt-4o")          # reads ~/.contextops/calls.db
+optimize(p, config=result.config)     # estimates now anchored to your data
+
+if not result.calibrated:             # <20 logged calls for this model →
+    ...                               # default config returned unchanged
+```
+
+Calibration scales the estimator's section bonuses so a fully
+cache-friendly prompt estimates ≈ your observed rate — and if your
+observed rate is *worse* than the built-in baseline, the estimator
+honestly says so instead of promising savings you won't get.
 
 ### 6. CLI
 
