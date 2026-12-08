@@ -86,11 +86,10 @@ visualized in the auto-generated [dashboard](docs/dashboard/index.html)):
 
 | Provider run | Cache hit rate | Cost per call Δ | Statistically verified? |
 |---|---|---|---|
-| OpenRouter · Claude Haiku 4.5 | 0% → **90.5%** | **−87.6%**¹ | ✅ (95% CI excludes zero) |
-| OpenRouter · Claude Sonnet 4.6 | 0% → **61.1%** | **−91.1%**¹ | ✅ (95% CI excludes zero) |
+| OpenCode Zen (Anthropic pass-through) · Claude Haiku 4.5 | 0% → **94.6%** | **−87.5%**¹ | ✅ (n=50, 95% CI excludes zero) |
+| OpenCode Zen (Anthropic pass-through) · Claude Sonnet 4.6 | 0% → **86.9%** | **−90.2%**¹ | ✅ (n=50, 95% CI excludes zero) |
 | OpenAI direct · gpt-4o-mini | 0% → **39.4%** | **−78.9%**¹ | ✅ (95% CI excludes zero) |
 | Gemini direct · 2.5 Flash | 0% → 5.5% | −5.0%² | ❌ not significant |
-| Anthropic direct · Sonnet 4.6 | 0% → 18.8% | **+70.0%**² | ❌ (cache-write surcharge, low hit rate) |
 
 ¹ Median paired per-call effect (`effect_size_pct` in the summary JSON) —
 the same statistic the dashboard displays.
@@ -98,14 +97,16 @@ the same statistic the dashboard displays.
 
 Read this table honestly:
 
-- **When caching engages, the savings are large and real** — 60–90% cost
+- **When caching engages, the savings are large and real** — 78–90% cost
   reductions with bootstrap confidence intervals that exclude zero.
-- **It doesn't always engage.** The Gemini and Anthropic direct runs show
-  the failure modes (below-minimum prompt size, cache-write surcharge
-  outweighing reads at low hit rates). These runs predate the
-  `realistic`-preset padding fix — see the
-  [postmortem](docs/POSTMORTEM_realistic_cache.md) — and a rerun is
-  tracked on the [roadmap](ROADMAP.md).
+- **It doesn't always engage.** The Gemini run shows a partial-engagement
+  case (5.5% hits, no significant cost delta). Earlier direct-Anthropic
+  runs fared worse — 0% hits, and one run *paid +70% more* per call from
+  the cache-write surcharge — because the bench preset rotated the cache
+  key and sat below Haiku's 2048-token cache minimum. Those runs are
+  superseded (see [git history](https://github.com/QuickLeopard/contextops)
+  and the [postmortem](docs/POSTMORTEM_realistic_cache.md)); with the
+  fixed preset, Anthropic caching engages at 87–95%.
 - Every run is gated: the dashboard only marks a result "verified" when
   n ≥ 20, the error rate is ≤ 15%, and the 95% CI on the cost delta
   excludes zero. Unverified runs stay visible — we don't hide them.
@@ -129,8 +130,11 @@ and on some providers can *cost* you — when:
    *reads*, so the expected cost multiplier is
    `1.25·(1 − h) + 0.1·h`, which only beats 1.0 when **hit rate h > ~22%**.
    Below that, adding cache markers makes you *more* expensive than no
-   caching at all — that's exactly what the Anthropic direct run above
-   shows. OpenAI (50% read discount) and Gemini (90% read discount) cache
+   caching at all — that's what an earlier direct-Anthropic run in this
+   repo hit exactly: 18.8% hit rate, **+70% cost per call** (since
+   superseded — see [git history](https://github.com/QuickLeopard/contextops)
+   and the [postmortem](docs/POSTMORTEM_realistic_cache.md)). OpenAI (50%
+   read discount) and Gemini (90% read discount) cache
    automatically with no write surcharge, so the worst case there is $0
    saved, never negative.
 5. **You only make each call once.** Caching rewards repetition across
