@@ -49,7 +49,11 @@ Cache hit: 71.0%
 Saves ~$0.1006 per 1k calls
 ```
 
-That's it. Same prompt, same tokens, ~70% cache hit rate instead of ~5%.
+That's it. Same prompt, same tokens. The numbers above are the built-in
+*estimator* — what you actually save depends on your workload. See
+[Measured results](#-measured-results-real-api-runs) for real numbers from
+real API runs, and [When this doesn't help](#-when-this-doesnt-help) for
+the cases where reordering saves nothing (or costs more).
 
 ---
 
@@ -69,12 +73,76 @@ system → tools → role → context → documents → history → query
   ↑ stable                                                ↑ variable
 ```
 
-Estimated impact on a typical workload:
+Impact is workload-dependent. The optimizer's built-in estimator uses
+conservative empirical constants (~5% baseline / ~78% optimized hit rate)
+— useful for relative comparisons, but they are *estimates*. For measured
+numbers from real API runs, see below.
 
-| Setup                          | Cache hit rate | Effective $/1M input |
-|--------------------------------|----------------|----------------------|
-| Random order                   | ~5%            | $X (full price)      |
-| ContextOps optimized           | ~78%           | ~$0.3·X (10% on cached prefix) |
+## 📊 Measured results (real API runs)
+
+Paired baseline-vs-optimized runs through real provider APIs
+(n=30–50 calls per arm, raw data in [`bench/results/`](bench/results/),
+visualized in the auto-generated [dashboard](docs/dashboard/index.html)):
+
+| Provider run | Cache hit rate | Cost per call Δ | Statistically verified? |
+|---|---|---|---|
+| OpenRouter · Claude Haiku 4.5 | 0% → **90.5%** | **−87.6%**¹ | ✅ (95% CI excludes zero) |
+| OpenRouter · Claude Sonnet 4.6 | 0% → **61.1%** | **−91.1%**¹ | ✅ (95% CI excludes zero) |
+| OpenAI direct · gpt-4o-mini | 0% → **39.4%** | **−78.9%**¹ | ✅ (95% CI excludes zero) |
+| Gemini direct · 2.5 Flash | 0% → 5.5% | −5.0%² | ❌ not significant |
+| Anthropic direct · Sonnet 4.6 | 0% → 18.8% | **+70.0%**² | ❌ (cache-write surcharge, low hit rate) |
+
+¹ Median paired per-call effect (`effect_size_pct` in the summary JSON) —
+the same statistic the dashboard displays.
+² Older summary format without per-call pairing — plain mean cost ratio.
+
+Read this table honestly:
+
+- **When caching engages, the savings are large and real** — 60–90% cost
+  reductions with bootstrap confidence intervals that exclude zero.
+- **It doesn't always engage.** The Gemini and Anthropic direct runs show
+  the failure modes (below-minimum prompt size, cache-write surcharge
+  outweighing reads at low hit rates). These runs predate the
+  `realistic`-preset padding fix — see the
+  [postmortem](docs/POSTMORTEM_realistic_cache.md) — and a rerun is
+  tracked on the [roadmap](ROADMAP.md).
+- Every run is gated: the dashboard only marks a result "verified" when
+  n ≥ 20, the error rate is ≤ 15%, and the 95% CI on the cost delta
+  excludes zero. Unverified runs stay visible — we don't hide them.
+
+## ⚠️ When this doesn't help
+
+Prefix caching is not free money. Reordering won't save you anything —
+and on some providers can *cost* you — when:
+
+1. **Your prompt is below the provider's cache minimum.** Anthropic
+   requires ≥1024 tokens (≥2048 for Haiku) in the cached prefix; OpenAI
+   requires ≥1024. A 300-token prompt never caches, no matter the order.
+2. **Your "stable" prefix isn't actually byte-identical across calls.**
+   Timestamps, request IDs, randomized few-shot examples, or a rotating
+   `role` string in the prefix invalidate the cache every call. We know —
+   [our own bench had this bug](docs/POSTMORTEM_realistic_cache.md).
+3. **Calls are too far apart.** Anthropic's ephemeral cache TTL is ~5
+   minutes. A nightly batch job gets zero hits.
+4. **Your hit rate is below the surcharge break-even (Anthropic).**
+   Anthropic charges **1.25×** for cache *writes* and 0.1× for cache
+   *reads*, so the expected cost multiplier is
+   `1.25·(1 − h) + 0.1·h`, which only beats 1.0 when **hit rate h > ~22%**.
+   Below that, adding cache markers makes you *more* expensive than no
+   caching at all — that's exactly what the Anthropic direct run above
+   shows. OpenAI (50% read discount) and Gemini (90% read discount) cache
+   automatically with no write surcharge, so the worst case there is $0
+   saved, never negative.
+5. **You only make each call once.** Caching rewards repetition across
+   calls. If every prompt is unique (one-off batch generation), there is
+   no prefix to reuse.
+
+The flip side: on providers with automatic caching and no write surcharge,
+reordering is strictly downside-free — same tokens, same content, and the
+worst case is "no savings". To know which regime *you're* in, measure:
+run `python -m contextops_bench` against your provider, or watch
+`cached_tokens` in the local logger (`contextops stats`) after patching
+your SDK.
 
 ---
 
@@ -487,6 +555,7 @@ See [`ROADMAP.md`](ROADMAP.md) for a detailed, implementation-ready breakdown of
 
 - [`ROADMAP.md`](ROADMAP.md) — detailed, implementation-ready plan for upcoming tracks
 - [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) — formal pass/fail criteria
+- [`docs/POSTMORTEM_realistic_cache.md`](docs/POSTMORTEM_realistic_cache.md) — cache-key regression postmortem; required reading for provider cache mechanics (write surcharges, TTLs, marker translation)
 - [`CHANGELOG.md`](CHANGELOG.md) — version history
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to contribute
 - [`SECURITY.md`](SECURITY.md) — how to report vulnerabilities
