@@ -18,6 +18,13 @@ from typing import Any
 from contextops.curator import CuratorConfig
 from contextops.judge import JudgeClient
 from contextops_bench.clients import get_client
+from contextops_bench.bigbench import (
+    render_bigbench_summary,
+    run_bigbench_batch,
+    save_bigbench_csv,
+    summarize_bigbench,
+)
+from contextops_bench.bigbench_datasets import load_humaneval_fixture
 from contextops_bench.curator_bench import (
     _ClientAsJudge,
     generate_curation_dataset,
@@ -516,6 +523,65 @@ def curator(args) -> int:
     return 0
 
 
+def _add_bigbench_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--provider", default="echo",
+                        choices=["echo", "ollama", "lmstudio", "vllm", "tgi",
+                                 "openrouter", "direct_anthropic", "direct_zen",
+                                 "direct_openai", "direct_google"])
+    parser.add_argument("--model", default=None,
+                        help="Model name (provider-specific). If unset, uses provider default.")
+    parser.add_argument("--n", type=int, default=5,
+                        help="Number of HumanEval items to run (max is the bundled fixture size).")
+    parser.add_argument("--max-tokens", type=int, default=256,
+                        help="Max completion tokens for the code-generation LLM call.")
+    parser.add_argument("--output-dir", type=Path, default=Path("bench/results"))
+    parser.add_argument("--label", default=None,
+                        help="Output filename prefix; defaults to bigbench_<provider>.")
+
+
+def bigbench(args) -> int:
+    """Python-only HumanEval pass@1 A/B bench: optimized vs baseline prompt ordering."""
+    client, model = _make_client_and_model(args)
+
+    all_items = load_humaneval_fixture()
+    n = min(args.n, len(all_items))
+    if n < args.n:
+        print(f"[bigbench] requested n={args.n} but fixture has {len(all_items)} items; using n={n}")
+    items = all_items[:n]
+
+    label = args.label or f"bigbench_{args.provider}"
+    out_dir: Path = args.output_dir
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    print(f"[bigbench] provider={args.provider}  model={model}  n={n}  max_tokens={args.max_tokens}")
+
+    def _on_progress(done: int, total: int) -> None:
+        if done % max(1, total // 10) == 0 or done == total:
+            print(f"  progress: {done}/{total}", flush=True)
+
+    rows = run_bigbench_batch(
+        items,
+        client=client,
+        model=model,
+        max_tokens=args.max_tokens,
+        on_progress=_on_progress,
+    )
+
+    csv_path = out_dir / f"{label}.bigbench.csv"
+    save_bigbench_csv(rows, csv_path)
+
+    summary = summarize_bigbench(rows)
+    text = render_bigbench_summary(summary, label)
+    print()
+    print(text)
+    print(f"\n[bigbench] csv:     {csv_path}")
+
+    (out_dir / f"{label}.bigbench.summary.json").write_text(
+        json.dumps(summary, indent=2)
+    )
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="bench", description="ContextOps benchmark runner")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -545,6 +611,12 @@ def main() -> int:
     )
     _add_curator_args(p_curator)
     p_curator.set_defaults(func=curator)
+
+    p_bigbench = sub.add_parser(
+        "bigbench", help="Python-only HumanEval pass@1 A/B bench (optimized vs baseline ordering)"
+    )
+    _add_bigbench_args(p_bigbench)
+    p_bigbench.set_defaults(func=bigbench)
 
     args = parser.parse_args()
     return args.func(args)
