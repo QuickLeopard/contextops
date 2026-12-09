@@ -194,6 +194,7 @@ def _render_curator_rows(curator_runs: list[dict]) -> str:
             f"""<tr class="hover:bg-slate-50">
   <td class="px-6 py-3 font-medium">{r['provider']}</td>
   <td class="px-6 py-3 text-slate-600">{r['model']}</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">{data.get('dataset', 'synthetic')}</td>
   <td class="px-6 py-3 text-right">{data.get('n', 0)}</td>
   <td class="px-6 py-3 text-right {tokens_class}">{tokens_delta:+.1f}</td>
   <td class="px-6 py-3 text-right {cost_class}">${cost_delta:+.6f}</td>
@@ -220,7 +221,9 @@ def _render_curator_section(curator_runs: list[dict]) -> str:
       <h2 class="text-lg font-semibold p-6 border-b border-slate-200">RAG Curator Bench</h2>
       <p class="text-xs text-slate-400 px-6 pt-2 pb-4">
         Raw (uncurated top-K chunks) vs curated (<code>contextops.curator.curate()</code>-filtered)
-        on the same synthetic noisy-retrieval dataset, same query, same LLM. Context precision is
+        on the same dataset, same query, same LLM — synthetic noisy-retrieval or real
+        user-supplied data (see the Dataset column; e.g. HotpotQA distractor paragraphs).
+        Context precision is
         the fraction of kept chunks reflected in the response (n-gram overlap heuristic, no extra
         LLM call). Quality &Delta; is judge-metric delta, curated minus raw.
       </p>
@@ -230,6 +233,7 @@ def _render_curator_section(curator_runs: list[dict]) -> str:
             <tr>
               <th class="text-left px-6 py-3 font-medium">Provider</th>
               <th class="text-left px-6 py-3 font-medium">Model</th>
+              <th class="text-left px-6 py-3 font-medium">Dataset</th>
               <th class="text-right px-6 py-3 font-medium">n</th>
               <th class="text-right px-6 py-3 font-medium">Tokens &Delta;</th>
               <th class="text-right px-6 py-3 font-medium">Cost &Delta;/call</th>

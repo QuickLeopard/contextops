@@ -31,7 +31,7 @@
     <section class="grid grid-cols-1 md:grid-cols-6 gap-4 mb-10">
       <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-200">
         <p class="text-sm font-medium text-slate-500">Runs</p>
-        <p class="text-3xl font-bold">5</p>
+        <p class="text-3xl font-bold">6</p>
       </div>
       <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-200">
         <p class="text-sm font-medium text-slate-500">Verified</p>
@@ -54,7 +54,7 @@
       </div>
       <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-200">
         <p class="text-sm font-medium text-slate-500">Avg cache-hit &Delta;</p>
-        <p class="text-3xl font-bold text-blue-600">+45.2%</p>
+        <p class="text-3xl font-bold text-blue-600">+37.7%</p>
       </div>
     </section>
 
@@ -126,7 +126,20 @@
   <td class="px-6 py-3 text-right">1799ms / 2196ms</td>
   <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700" title="no errors">medium</span></td>
   <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">verified</span></td>
-  <td class="px-6 py-3 text-slate-500 text-xs whitespace-nowrap">2026-12-09 03:29 (file mtime)</td>
+  <td class="px-6 py-3 text-slate-500 text-xs whitespace-nowrap">2026-08-01 16:22 (file mtime)</td>
+</tr>
+<tr class="hover:bg-slate-50">
+  <td class="px-6 py-3 font-medium">bigbench</td>
+  <td class="px-6 py-3 text-slate-600">echo.bigbench</td>
+  <td class="px-6 py-3 text-right">2/2</td>
+  <td class="px-6 py-3 text-right text-slate-600">+0.0%</td>
+  <td class="px-6 py-3 text-right text-slate-600">$+0.000000</td>
+  <td class="px-6 py-3 text-right text-slate-600">n/a</td>
+  <td class="px-6 py-3 text-right text-slate-600">$-0.00</td>
+  <td class="px-6 py-3 text-right">0ms / 0ms</td>
+  <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700" title="no errors">high</span></td>
+  <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700" title="n=2 < min_n=20; cost delta 95% CI [+0.000000, +0.000000] includes zero">unverified</span></td>
+  <td class="px-6 py-3 text-slate-500 text-xs whitespace-nowrap">2026-09-11 16:37:29</td>
 </tr>
 <tr class="hover:bg-slate-50">
   <td class="px-6 py-3 font-medium">google</td>
@@ -139,7 +152,7 @@
   <td class="px-6 py-3 text-right">1021ms / 1017ms</td>
   <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700" title="no errors">high</span></td>
   <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700" title="no confidence interval available (too few paired samples or legacy summary format)">unverified</span></td>
-  <td class="px-6 py-3 text-slate-500 text-xs whitespace-nowrap">2026-12-09 03:29 (file mtime)</td>
+  <td class="px-6 py-3 text-slate-500 text-xs whitespace-nowrap">2026-07-04 06:26 (file mtime)</td>
 </tr>
 <tr class="hover:bg-slate-50">
   <td class="px-6 py-3 font-medium">smoke</td>
@@ -152,7 +165,7 @@
   <td class="px-6 py-3 text-right">0ms / 0ms</td>
   <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700" title="no errors">high</span></td>
   <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700" title="n=10 < min_n=20; cost delta 95% CI [+0.000000, +0.000000] includes zero">unverified</span></td>
-  <td class="px-6 py-3 text-slate-500 text-xs whitespace-nowrap">2026-12-09 03:29 (file mtime)</td>
+  <td class="px-6 py-3 text-slate-500 text-xs whitespace-nowrap">2026-07-08 18:12 (file mtime)</td>
 </tr>
           </tbody>
         </table>
@@ -164,7 +177,9 @@
       <h2 class="text-lg font-semibold p-6 border-b border-slate-200">RAG Curator Bench</h2>
       <p class="text-xs text-slate-400 px-6 pt-2 pb-4">
         Raw (uncurated top-K chunks) vs curated (<code>contextops.curator.curate()</code>-filtered)
-        on the same synthetic noisy-retrieval dataset, same query, same LLM. Context precision is
+        on the same dataset, same query, same LLM — synthetic noisy-retrieval or real
+        user-supplied data (see the Dataset column; e.g. HotpotQA distractor paragraphs).
+        Context precision is
         the fraction of kept chunks reflected in the response (n-gram overlap heuristic, no extra
         LLM call). Quality &Delta; is judge-metric delta, curated minus raw.
       </p>
@@ -174,6 +189,7 @@
             <tr>
               <th class="text-left px-6 py-3 font-medium">Provider</th>
               <th class="text-left px-6 py-3 font-medium">Model</th>
+              <th class="text-left px-6 py-3 font-medium">Dataset</th>
               <th class="text-right px-6 py-3 font-medium">n</th>
               <th class="text-right px-6 py-3 font-medium">Tokens &Delta;</th>
               <th class="text-right px-6 py-3 font-medium">Cost &Delta;/call</th>
@@ -186,6 +202,7 @@
             <tr class="hover:bg-slate-50">
   <td class="px-6 py-3 font-medium">direct_zen</td>
   <td class="px-6 py-3 text-slate-600">claude-haiku-4-5</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">bench/data/hotpotqa_sample.json</td>
   <td class="px-6 py-3 text-right">50</td>
   <td class="px-6 py-3 text-right text-emerald-600">-475.2</td>
   <td class="px-6 py-3 text-right text-emerald-600">$-0.000496</td>
@@ -201,12 +218,12 @@
   </div>
 
   <script>
-    const labels = ["zen \u00b7 claude-haiku-4-5", "zen \u00b7 claude-sonnet-4-6", "openai \u00b7 gpt-4o-mini", "google \u00b7 gemini-2.5-flash", "smoke \u00b7 smoke"];
-    const optimizedHits = [0.946, 0.869, 0.394, 0.055, 0.038];
-    const baselineHits = [0.0, 0.0, 0.0, 0.0, 0.042];
-    const optimizedCosts = [0.000596, 0.002609, 0.000131, 0.001087, 0.0];
-    const baselineCosts = [0.004778, 0.013901, 0.000458, 0.001144, 0.0];
-    const deltas = [0.946, 0.869, 0.394, 0.055, -0.004];
+    const labels = ["zen \u00b7 claude-haiku-4-5", "zen \u00b7 claude-sonnet-4-6", "openai \u00b7 gpt-4o-mini", "bigbench \u00b7 echo.bigbench", "google \u00b7 gemini-2.5-flash", "smoke \u00b7 smoke"];
+    const optimizedHits = [0.946, 0.869, 0.394, 0.0, 0.055, 0.038];
+    const baselineHits = [0.0, 0.0, 0.0, 0.0, 0.0, 0.042];
+    const optimizedCosts = [0.000596, 0.002609, 0.000131, 0.0, 0.001087, 0.0];
+    const baselineCosts = [0.004778, 0.013901, 0.000458, 0.0, 0.001144, 0.0];
+    const deltas = [0.946, 0.869, 0.394, 0.0, 0.055, -0.004];
 
     const commonOptions = {
       responsive: true,

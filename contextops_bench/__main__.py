@@ -535,6 +535,9 @@ def curator(args) -> int:
         max_tokens=args.max_tokens,
         judge_label=judge_label,
     )
+    # Provenance: record which dataset fed this run so the dashboard can
+    # distinguish real-data validation from synthetic-generator runs.
+    summary["dataset"] = str(args.dataset) if args.dataset else f"synthetic:{args.prompt_style}"
 
     label = args.label or f"curator_{args.provider}"
     text = render_curator_summary(summary, label)

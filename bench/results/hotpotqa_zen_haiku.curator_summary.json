@@ -83,5 +83,6 @@
     "prompt_tokens_delta_mean": -475.2,
     "cost_delta_usd_per_call": -0.000496,
     "context_precision_delta": 0.072
-  }
+  },
+  "dataset": "bench/data/hotpotqa_sample.json"
 }
