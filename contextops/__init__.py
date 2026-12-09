@@ -17,7 +17,7 @@ try:
 except _metadata.PackageNotFoundError:
     # Package not installed (e.g. running from a raw checkout) — keep a
     # reasonable fallback that should be bumped alongside pyproject.toml.
-    __version__ = "0.3.2"
+    __version__ = "0.5.0"
 
 __all__ = [
     "optimize",

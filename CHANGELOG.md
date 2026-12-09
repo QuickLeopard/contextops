@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-09
+
+The "proof" release: every headline claim is now backed by measured,
+statistically-gated real-API evidence — and the estimator can be
+calibrated against your own traffic instead of hardcoded constants.
+Highlights: `contextops calibrate`; verified cache benches (0% → 87–95%
+hit rate, −78…−91% cost with CIs); RAG curator validated on real HotpotQA
+data (including a published negative result and the v0.5 selection
+improvements that fixed it); HumanEval pass@1 bigbench; hardened
+transient-error handling; packaging consolidated into `pyproject.toml`.
+
 ### Fixed
 - **`contextops.pricing.price_per_million` now resolves real-world model IDs**: dated snapshots (`gpt-4o-2024-08-06`), provider-prefixed IDs (`openai/gpt-4o`, `azure/gpt-4o-mini`, `openrouter/anthropic/claude-sonnet-4.6`), and dotted variants (`claude-haiku-4.5`, `gpt-4.1`) previously fell through to the $1.00 default price. Lookup now normalizes the model ID (lowercase, strip provider prefix, unify `.`/`_` to `-`) and matches the longest table key as a boundary-aware prefix (`gpt-4o-mini-2024-07-18` → `gpt-4o-mini`, but `gpt-4o` never matches `gpt-4`). Pricing table expanded with `gpt-4.1`/`gpt-4.1-mini`/`o3`/`o3-mini`/`gpt-3.5-turbo`/`gpt-4-turbo`, `claude-3-*` families, `gemini-2.5-*`/`gemini-2.0-flash`, `deepseek-chat`/`deepseek-reasoner`, `llama-3.1-*`, and `qwen-2.5-72b`; `claude-haiku-4.5` corrected to $1.00/1M to match the bench client's billing table. Results are `lru_cache`d. See `tests/test_pricing.py`.
 - **`contextops.optimizer.estimate_cache_hit` is now position-aware**: bonuses only accrue for the longest stable-ordered prefix. Previously the estimator summed bonuses for every stable section regardless of position, overstating hit rate for prompts with broken render orders. Uses `_bench_render_order` when present.
