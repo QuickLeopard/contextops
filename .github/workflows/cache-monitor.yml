@@ -1,0 +1,59 @@
+name: cache-monitor
+
+# Weekly canary for provider caching behavior. Runs a tiny probe (a few
+# identical calls) against the provider, compares to the stored state, and:
+#   - exit 0 (unchanged/changed): commits the refreshed state when it moved
+#   - exit 2 (degraded): opens a GitHub issue — provider caching behavior
+#     changed and published benchmark numbers need re-verification
+# Most weeks produce no commit and no issue: the value is the week
+# something silently changes. Costs ~$0.03/run.
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"   # Mondays 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run cache probe
+        env:
+          OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+        run: |
+          set +e
+          python scripts/cache_monitor.py
+          echo "MONITOR_EXIT=$?" >> "$GITHUB_ENV"
+          cat bench/monitor/cache_monitor_summary.json
+
+      - name: Commit weekly probe state (audit trail)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bench/monitor/
+          if git diff --cached --quiet; then
+            echo "no state changes to commit"
+          else
+            git commit -m "chore(monitor): weekly cache probe — ${{ env.MONITOR_EXIT == '2' && 'DEGRADED ⚠️' || 'unchanged' }}"
+            git push
+          fi
+
+      - name: Open issue on degradation
+        if: env.MONITOR_EXIT == '2'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh issue create \
+            --title "⚠️ cache-monitor: provider caching behavior changed" \
+            --body "$(cat bench/monitor/cache_monitor_summary.json | jq -r '.note, "", (.reasons[] // empty)' 2>/dev/null || cat bench/monitor/cache_monitor_summary.json)\n\nVerify before trusting published benchmark numbers; see bench/monitor/ for the stored state." \
+            --label "cache-monitor" || echo "issue creation failed (label may not exist yet)"
