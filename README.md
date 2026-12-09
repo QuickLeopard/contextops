@@ -557,6 +557,14 @@ untouched (streaming included), and writes usage to the local log — so
 traffic. The endpoint also speaks a chat-only OpenAI shape (`/v1/chat/completions`)
 for `api: "openai-completions"` providers.
 
+**Verified live with Pi (2026-12-09):** the exact `models.json` above, one
+real task (*"implement md2html per SPEC.md until the 12-test pytest gate
+passes"*, claude-haiku-4-5 via Zen) — Pi iterated to green through the
+proxy, serving **59.4% of 149k prompt tokens from cache** and cutting the
+session's cost **−35%** vs uncached, with zero changes to Pi. The proxy
+ignores the caller's API key (it authenticates upstream with its own), so
+the harness needs no real credential.
+
 ---
 
 ## 🆚 Comparison

@@ -25,6 +25,12 @@ What the proxy does to each request:
    bodies are never modified.
 
 Stdlib only — same constraint as the rest of the project.
+
+Security note: the proxy deliberately IGNORES the API key the caller sends
+and always authenticates to the upstream with the key from this process's
+environment. Callers don't need real credentials (any placeholder works),
+and a harness's key can never leak through the proxy to a different
+upstream.
 """
 
 from __future__ import annotations
@@ -148,6 +154,11 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:  # keep stderr quiet
         pass
 
+    def _capture_caller(self) -> None:
+        """Record provenance from the incoming request for the log."""
+        self._caller_ua = self.headers.get("User-Agent", "")
+        self._caller_source = self.headers.get("X-ContextOps-Source", "")
+
     def _send_json(self, code: int, payload: dict) -> None:
         body = json.dumps(payload).encode()
         self.send_response(code)
@@ -166,12 +177,17 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
         # User-Agent (same handling as contextops_bench.clients.ZenDirectClient).
         if self.state.upstream == "zen":
             headers["User-Agent"] = os.environ.get("ZEN_USER_AGENT", "opencode-cli/0.5.0")
+        # Pass through beta features the caller asked for (e.g. Pi's
+        # anthropic-beta headers) — the proxy must not silently downgrade.
+        beta = self.headers.get("anthropic-beta")
+        if beta:
+            headers["anthropic-beta"] = beta
         return headers
 
     # -- routes -----------------------------------------------------------
 
     def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
-        if self.path.rstrip("/") in ("/healthz", "/health"):
+        if self.path.split("?")[0].rstrip("/") in ("/healthz", "/health"):
             self._send_json(200, {
                 "ok": True,
                 "upstream": self.state.base_url,
@@ -186,7 +202,7 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802 (stdlib naming)
-        path = self.path.rstrip("/")
+        path = self.path.split("?")[0].rstrip("/")
         if path == "/v1/messages":
             self._handle_messages()
         elif path == "/v1/chat/completions":
@@ -197,6 +213,7 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
     # -- /v1/messages (Anthropic native) -----------------------------------
 
     def _handle_messages(self) -> None:
+        self._capture_caller()
         try:
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         except (ValueError, KeyError) as e:
@@ -216,10 +233,13 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
         }
         if system:
             payload["system"] = _system_with_cache_control(system)
-        for key in ("tools", "tool_choice", "stop_sequences", "top_p", "top_k"):
+        for key in ("tools", "tool_choice", "stop_sequences", "top_p", "top_k", "metadata"):
             if key in body:
                 payload[key] = body[key]
         stream = bool(body.get("stream"))
+        if stream:
+            # Upstream must actually stream for the relay to make sense.
+            payload["stream"] = True
 
         req = urllib.request.Request(
             messages_url(self.state.base_url, self.state.upstream),
@@ -238,7 +258,7 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
             return
 
         if stream:
-            self._relay_sse(upstream)
+            self._relay_sse(upstream, t0=t0)
             return
 
         raw = json.loads(upstream.read().decode("utf-8"))
@@ -246,7 +266,8 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
         self._log_call(payload, raw, latency_ms)
         self._send_json(200, raw)
 
-    def _relay_sse(self, upstream: Any) -> None:
+    def _relay_sse(self, upstream: Any, payload: Optional[dict] = None,
+                   t0: Optional[float] = None) -> None:
         """Stream SSE chunks through untouched; log usage at stream end."""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -273,8 +294,43 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):
             pass
-        self.state.tokens_cached += usage.get("cache_read_input_tokens", 0) or 0
-        self.state.tokens_total += usage.get("input_tokens", 0) or 0
+        input_tokens = usage.get("input_tokens", 0) or 0
+        output_tokens = usage.get("output_tokens", 0) or 0
+        cache_read = usage.get("cache_read_input_tokens", 0) or 0
+        cache_creation = usage.get("cache_creation_input_tokens", 0) or 0
+        self.state.tokens_cached += cache_read
+        # True prompt volume — Anthropic's input_tokens EXCLUDES the cached
+        # prefix, so input-only accounting breaks cached<=prompt and every
+        # downstream ratio (doctor, healthz, calibrate).
+        self.state.tokens_total += input_tokens + cache_read + cache_creation
+        # Streaming calls land in the same SQLite log as non-streaming ones —
+        # harnesses like Pi stream every request; without this the log (and
+        # therefore `contextops doctor`/`calibrate`) would see no traffic.
+        if usage:
+            self.state.logger.log(CallLog(
+                timestamp=time.strftime("%Y-%m-%dT%H:%M:%S"),
+                model=model,
+                prompt_tokens=input_tokens + cache_read + cache_creation,
+                completion_tokens=output_tokens,
+                cached_tokens=cache_read,
+                cost_usd=estimate_cost_usd(
+                    model=model, input_tokens=input_tokens, output_tokens=output_tokens,
+                    cache_read_tokens=cache_read, cache_creation_tokens=cache_creation,
+                ),
+                latency_ms=((time.time() - t0) * 1000) if t0 else None,
+                metadata=self._provenance(cache_creation),
+            ))
+            self.state.requests_seen += 1
+
+    def _provenance(self, cache_creation: int) -> dict:
+        meta: dict[str, Any] = {"proxy": True, "cache_creation_tokens": cache_creation}
+        ua = getattr(self, "_caller_ua", "")
+        source = getattr(self, "_caller_source", "")
+        if ua:
+            meta["caller_user_agent"] = ua[:200]
+        if source:
+            meta["source"] = source[:100]
+        return meta
 
     def _log_call(self, payload: dict, raw: dict, latency_ms: float) -> None:
         usage = raw.get("usage", {})
@@ -289,16 +345,19 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
         )
         self.state.requests_seen += 1
         self.state.tokens_cached += cache_read
-        self.state.tokens_total += input_tokens
+        # True prompt volume — Anthropic's input_tokens EXCLUDES the cached
+        # prefix, so input-only accounting breaks cached<=prompt and every
+        # downstream ratio (doctor, healthz, calibrate).
+        self.state.tokens_total += input_tokens + cache_read + cache_creation
         self.state.logger.log(CallLog(
             timestamp=time.strftime("%Y-%m-%dT%H:%M:%S"),
             model=model,
-            prompt_tokens=input_tokens,
+            prompt_tokens=input_tokens + cache_read + cache_creation,
             completion_tokens=output_tokens,
             cached_tokens=cache_read,
             cost_usd=cost,
             latency_ms=latency_ms,
-            metadata={"proxy": True, "cache_creation_tokens": cache_creation},
+            metadata=self._provenance(cache_creation),
         ))
 
     # -- /v1/chat/completions (OpenAI shape, chat-only) ---------------------
@@ -310,6 +369,7 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
         Anthropic endpoint for those. Covers the common "custom provider
         with api: openai-completions" case for plain chat models.
         """
+        self._capture_caller()
         try:
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         except (ValueError, KeyError) as e:

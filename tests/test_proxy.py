@@ -67,7 +67,11 @@ class TestReorderMessages:
 
 
 class _StubUpstream(BaseHTTPRequestHandler):
-    """Records the last Anthropic request and replies with canned usage."""
+    """Records the last Anthropic request and replies with canned usage.
+
+    `?stream=1` replies as an SSE message stream (like Anthropic's
+    `stream: true`) to exercise the proxy's relay-and-log path.
+    """
 
     last_payload: dict = {}
 
@@ -77,6 +81,30 @@ class _StubUpstream(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         type(self).last_payload = body
+        if body.get("stream"):
+            events = [
+                {"type": "message_start", "message": {
+                    "id": "msg_stub", "model": body.get("model", "stub"),
+                    "usage": {"input_tokens": 100, "output_tokens": 0,
+                              "cache_read_input_tokens": 80,
+                              "cache_creation_input_tokens": 20}}},
+                {"type": "content_block_start", "index": 0,
+                 "content_block": {"type": "text", "text": ""}},
+                {"type": "content_block_delta", "index": 0,
+                 "delta": {"type": "text_delta", "text": "stub "}},
+                {"type": "content_block_delta", "index": 0,
+                 "delta": {"type": "text_delta", "text": "reply"}},
+                {"type": "message_delta", "delta": {"stop_reason": "end_turn"},
+                 "usage": {"output_tokens": 10}},
+                {"type": "message_stop"},
+            ]
+            payload = "".join(f"data: {json.dumps(e)}\n\n" for e in events).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         usage = {"input_tokens": 100, "output_tokens": 10,
                  "cache_read_input_tokens": 80, "cache_creation_input_tokens": 20}
         payload = json.dumps({
@@ -213,6 +241,92 @@ class TestProxy:
         monkeypatch.delenv("ZEN_API_KEY", raising=False)
         with pytest.raises(ValueError, match="API key"):
             make_server(upstream="zen", model="m", port=0)
+
+    def test_streaming_relay_logs_call_with_provenance(self, zen_key):
+        stub = _start_stub()
+        db = self._tmp_db()
+        try:
+            from contextops import proxy as proxy_mod
+            proxy_mod.UPSTREAMS["zen"] = (
+                f"http://127.0.0.1:{stub.server_address[1]}", ("OPENCODE_ZEN_API_KEY",),
+            )
+            server = make_server(upstream="zen", model="claude-haiku-4-5", port=0,
+                                 logger=Logger(db))
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{server.server_address[1]}/v1/messages",
+                    data=json.dumps({
+                        "model": "claude-haiku-4-5",
+                        "messages": [{"role": "user", "content": "hi"}],
+                        "max_tokens": 64,
+                        "stream": True,
+                    }).encode(),
+                    method="POST", headers={
+                        "Content-Type": "application/json",
+                        "User-Agent": "pi-coding-agent/1.0",
+                        "X-ContextOps-Source": "pi-demo",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    body = resp.read().decode()
+                # SSE relayed through untouched, with all events present.
+                assert "text/event-stream" in resp.headers.get("Content-Type", "")
+                assert body.count("data:") >= 5
+                assert "stub " in body and "reply" in body
+            finally:
+                server.shutdown()
+        finally:
+            stub.shutdown()
+
+        # The streamed call landed in the SQLite log with usage + provenance.
+        rows = Logger(db).recent(limit=10)
+        assert len(rows) == 1
+        assert rows[0]["cached_tokens"] == 80
+        # prompt_tokens = true prompt volume: input(100) + read(80) + creation(20).
+        assert rows[0]["prompt_tokens"] == 200
+        assert rows[0]["metadata"]["caller_user_agent"] == "pi-coding-agent/1.0"
+        assert rows[0]["metadata"]["source"] == "pi-demo"
+
+    def test_anthropic_beta_header_forwarded(self, zen_key):
+        captured: dict = {}
+
+        class HeaderStub(_StubUpstream):
+            def do_POST(self):
+                captured["beta"] = self.headers.get("anthropic-beta")
+                super().do_POST()
+
+        server_stub = HTTPServer(("127.0.0.1", 0), HeaderStub)
+        threading.Thread(target=server_stub.serve_forever, daemon=True).start()
+        db = self._tmp_db()
+        try:
+            from contextops import proxy as proxy_mod
+            proxy_mod.UPSTREAMS["zen"] = (
+                f"http://127.0.0.1:{server_stub.server_address[1]}", ("OPENCODE_ZEN_API_KEY",),
+            )
+            server = make_server(upstream="zen", model="claude-haiku-4-5", port=0,
+                                 logger=Logger(db))
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{server.server_address[1]}/v1/messages",
+                    data=json.dumps({
+                        "model": "claude-haiku-4-5",
+                        "messages": [{"role": "user", "content": "hi"}],
+                        "max_tokens": 64,
+                    }).encode(),
+                    method="POST", headers={
+                        "Content-Type": "application/json",
+                        "anthropic-beta": "prompt-caching-2024-07-31",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    resp.read()
+                assert captured.get("beta") == "prompt-caching-2024-07-31"
+            finally:
+                server.shutdown()
+        finally:
+            server_stub.shutdown()
 
 
 class TestCostEstimate:
