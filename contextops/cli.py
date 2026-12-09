@@ -391,7 +391,9 @@ def doctor(limit: int, target_hit_rate: float | None, db: str | None, as_json: b
 @click.option("--model", default=None, required=True, help="Default model to forward")
 @click.option("--port", default=PROXY_DEFAULT_PORT, type=int, help="Local port to listen on")
 @click.option("--host", default="127.0.0.1", help="Local interface to bind")
-def proxy(upstream: str, model: str, port: int, host: str) -> None:
+@click.option("--db", type=click.Path(), default=None,
+              help="Custom log DB path (default ~/.contextops/calls.db)")
+def proxy(upstream: str, model: str, port: int, host: str, db: str | None) -> None:
     """Run a local Anthropic/OpenAI-compatible endpoint that reorders prompts
     for cache friendliness and logs every call.
 
@@ -399,7 +401,8 @@ def proxy(upstream: str, model: str, port: int, host: str) -> None:
     http://127.0.0.1:<port> — Pi models.json, OpenCode provider config,
     or anything reading ANTHROPIC_BASE_URL — no code changes needed.
     """
-    serve_proxy(upstream=upstream, model=model, port=port, host=host)
+    serve_proxy(upstream=upstream, model=model, port=port, host=host,
+                db_path=Path(db) if db else None)
 
 
 @main.command()

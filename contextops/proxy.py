@@ -40,6 +40,7 @@ import os
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any, Optional
 
 from contextops.logger import CallLog, Logger
@@ -450,8 +451,9 @@ def make_server(*, upstream: str, model: str, port: int = DEFAULT_PORT,
 
 
 def serve(*, upstream: str, model: str, port: int = DEFAULT_PORT,
-          host: str = "127.0.0.1") -> None:
-    server = make_server(upstream=upstream, model=model, port=port, host=host)
+          host: str = "127.0.0.1", db_path: Optional[Path] = None) -> None:
+    server = make_server(upstream=upstream, model=model, port=port, host=host,
+                         logger=Logger(db_path))
     print(f"[proxy] listening on http://{host}:{port} -> {UPSTREAMS[upstream][0]} (model={model})")
     print("[proxy] point your harness's base URL here; logs go to the local DB.")
     try:

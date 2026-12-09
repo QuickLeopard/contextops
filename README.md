@@ -565,6 +565,14 @@ session's cost **−35%** vs uncached, with zero changes to Pi. The proxy
 ignores the caller's API key (it authenticates upstream with its own), so
 the harness needs no real credential.
 
+Watch the full session (Pi runs two real tasks through the proxy; 19/19
+tests green, doctor reports **64.4% cache hit rate** on the live traffic):
+
+![ContextOps proxy: Pi live demo](docs/demo/pi_proxy_demo.gif)
+
+Reproduce or re-record: `bash scripts/demo/pi_proxy_demo.sh`
+(raw cast: [`docs/demo/pi_proxy_demo.cast`](docs/demo/pi_proxy_demo.cast))
+
 ---
 
 ## 🆚 Comparison
