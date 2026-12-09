@@ -176,6 +176,7 @@
             <tr>
               <th class="text-left px-6 py-3 font-medium">Provider</th>
               <th class="text-left px-6 py-3 font-medium">Model</th>
+              <th class="text-left px-6 py-3 font-medium">Run</th>
               <th class="text-left px-6 py-3 font-medium">Dataset</th>
               <th class="text-right px-6 py-3 font-medium">n</th>
               <th class="text-right px-6 py-3 font-medium">Tokens &Delta;</th>
@@ -189,6 +190,7 @@
             <tr class="hover:bg-slate-50">
   <td class="px-6 py-3 font-medium">direct_zen</td>
   <td class="px-6 py-3 text-slate-600">claude-haiku-4-5</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">hotpotqa_zen_haiku</td>
   <td class="px-6 py-3 text-slate-600 text-xs">bench/data/hotpotqa_sample.json</td>
   <td class="px-6 py-3 text-right">50</td>
   <td class="px-6 py-3 text-right text-emerald-600">-475.2</td>
@@ -196,6 +198,30 @@
   <td class="px-6 py-3 text-right text-emerald-600">18.4% &rarr; 25.6%</td>
   <td class="px-6 py-3 text-slate-600 text-xs">relevance: -0.047, completeness: -0.224</td>
   <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700" title="significant: completeness; judge=self-judged — same/sibling model graded its own answers">verified</span></td>
+</tr>
+<tr class="hover:bg-slate-50">
+  <td class="px-6 py-3 font-medium">direct_zen</td>
+  <td class="px-6 py-3 text-slate-600">claude-haiku-4-5</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">hotpotqa_zen_haiku_v2_mmr</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">bench/data/hotpotqa_sample.json</td>
+  <td class="px-6 py-3 text-right">50</td>
+  <td class="px-6 py-3 text-right text-emerald-600">-892.3</td>
+  <td class="px-6 py-3 text-right text-emerald-600">$-0.000866</td>
+  <td class="px-6 py-3 text-right text-emerald-600">18.4% &rarr; 28.3%</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">relevance: -0.188, completeness: -0.304</td>
+  <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700" title="significant: completeness, relevance; judge=self-judged — same/sibling model graded its own answers">verified</span></td>
+</tr>
+<tr class="hover:bg-slate-50">
+  <td class="px-6 py-3 font-medium">direct_zen</td>
+  <td class="px-6 py-3 text-slate-600">claude-haiku-4-5</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">hotpotqa_zen_haiku_v2_recall</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">bench/data/hotpotqa_sample.json</td>
+  <td class="px-6 py-3 text-right">50</td>
+  <td class="px-6 py-3 text-right text-emerald-600">-254.0</td>
+  <td class="px-6 py-3 text-right text-emerald-600">$-0.000272</td>
+  <td class="px-6 py-3 text-right text-emerald-600">18.4% &rarr; 19.4%</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">relevance: +0.023, completeness: -0.062</td>
+  <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700" title="no metric's 95% CI excludes zero — no statistically significant quality delta; judge=self-judged — same/sibling model graded its own answers">unverified</span></td>
 </tr>
           </tbody>
         </table>

@@ -44,6 +44,12 @@ class CuratorConfig:
     dedup_threshold: float = 0.9   # chunks more similar to each other than this are duplicates
     half_life_days: float = 30.0   # recency decay half-life
     max_chunks: Optional[int] = None  # optional hard cap even after filtering
+    # --- v0.5 selection improvements ---
+    min_chunks: int = 0            # floor: backfill top below-threshold chunks up to this many
+    threshold_mode: str = "absolute"   # "absolute" (use `threshold`) | "relative" (fraction of best score)
+    relative_threshold: float = 0.5    # relative mode: keep chunks scoring >= this × top score
+    selection: str = "threshold"       # "threshold" (score order) | "mmr" (diversity-aware order)
+    mmr_lambda: float = 0.5            # MMR tradeoff: 1.0 = pure relevance, 0.0 = pure diversity
 
 
 @dataclass
@@ -108,6 +114,42 @@ def _jaccard(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(union)
 
 
+def _mmr_order(
+    kept: list[tuple[int, "DocumentChunk", float]],
+    kept_tokens: list[set[str]],
+    lambda_: float,
+) -> list[tuple[int, "DocumentChunk", float]]:
+    """Reorder `kept` by Maximal Marginal Relevance.
+
+    Greedy selection: start with the highest-scored chunk, then repeatedly
+    pick the candidate maximizing `lambda * score - (1 - lambda) * max
+    Jaccard similarity to anything already selected`. The effect: when a
+    downstream `max_chunks` cap truncates the list, the survivors cover
+    *diverse* aspects of the query instead of being several near-identical
+    high-scorers about the same aspect — the classic multi-hop failure
+    (keep 3 paragraphs about entity A, drop the only one about entity B).
+
+    Similarity between chunks reuses the same bag-of-words Jaccard as
+    dedup — no embeddings required, deterministic (ties resolve to the
+    higher-scored candidate, since iteration follows score order).
+    """
+    if len(kept) <= 2:
+        return kept
+    selected = [0]  # highest-scored first (kept is sorted by score desc)
+    remaining = list(range(1, len(kept)))
+    while remaining:
+        best_i = remaining[0]
+        best_val = float("-inf")
+        for i in remaining:
+            max_sim = max(_jaccard(kept_tokens[i], kept_tokens[j]) for j in selected)
+            val = lambda_ * kept[i][2] - (1.0 - lambda_) * max_sim
+            if val > best_val:
+                best_i, best_val = i, val
+        selected.append(best_i)
+        remaining.remove(best_i)
+    return [kept[i] for i in selected]
+
+
 def curate(
     chunks: list[DocumentChunk],
     config: Optional[CuratorConfig] = None,
@@ -116,12 +158,31 @@ def curate(
 ) -> CurationResult:
     """Filter `chunks` down to the ones worth paying tokens for.
 
-    Pipeline: score every chunk -> drop below `threshold` -> dedup remaining
-    (keeping the higher-scored of any near-duplicate pair) -> apply
-    `max_chunks` cap if set. Every dropped chunk carries a human-readable
-    reason string for debugging bad RAG answers later.
+    Pipeline: score every chunk -> threshold filter (absolute or relative)
+    -> dedup remaining (keeping the higher-scored of any near-duplicate
+    pair) -> `min_chunks` backfill from the best below-threshold chunks ->
+    optional MMR diversity reorder -> `max_chunks` cap. Every dropped chunk
+    carries a human-readable reason string for debugging bad RAG answers
+    later.
+
+    `threshold_mode="relative"` makes the cutoff `relative_threshold × the
+    best chunk's score` instead of the absolute `threshold` — robust to
+    retrievers whose similarity scores live on different numeric scales
+    (e.g. TF-IDF cosines at 0.01–0.45 vs neural scores at 0.5–0.99).
+
+    `selection="mmr"` reorders the survivors by Maximal Marginal Relevance
+    so a `max_chunks` cap keeps a diverse set rather than the raw top-k.
     """
     config = config or CuratorConfig()
+    if config.threshold_mode not in ("absolute", "relative"):
+        raise ValueError(
+            f"CuratorConfig.threshold_mode must be 'absolute' or 'relative', "
+            f"got {config.threshold_mode!r}"
+        )
+    if config.selection not in ("threshold", "mmr"):
+        raise ValueError(
+            f"CuratorConfig.selection must be 'threshold' or 'mmr', got {config.selection!r}"
+        )
     now = time.time() if now is None else now
 
     # Score everything, remembering original index for reason strings.
@@ -131,19 +192,28 @@ def curate(
     # Sort by score descending; ties broken by original order for determinism.
     scored.sort(key=lambda t: (-t[2], t[0]))
 
+    # 1. Threshold filter — absolute, or relative to the best available score.
+    if config.threshold_mode == "relative":
+        top_score = scored[0][2] if scored else 0.0
+        cutoff = config.relative_threshold * top_score
+    else:
+        cutoff = config.threshold
+
     dropped: list[tuple[DocumentChunk, str]] = []
     survivors: list[tuple[int, DocumentChunk, float]] = []
+    below: list[tuple[int, DocumentChunk, float]] = []
     for i, chunk, s in scored:
-        if s < config.threshold:
-            dropped.append((chunk, f"below threshold ({s:.2f} < {config.threshold:.2f})"))
+        if s < cutoff:
+            below.append((i, chunk, s))
         else:
             survivors.append((i, chunk, s))
 
-    # Dedup: iterate best-score-first; a candidate is dropped if it's too
+    # 2. Dedup: iterate best-score-first; a candidate is dropped if it's too
     # similar to a chunk already accepted (which is necessarily >= scored,
     # since we're iterating in descending score order).
     kept: list[tuple[int, DocumentChunk, float]] = []
     kept_tokens: list[set[str]] = []
+    dup_dropped: list[tuple[DocumentChunk, str]] = []
     for i, chunk, s in survivors:
         candidate_tokens = _tokenize(chunk.text)
         duplicate_of: Optional[int] = None
@@ -152,12 +222,41 @@ def curate(
                 duplicate_of = orig_i
                 break
         if duplicate_of is not None:
-            dropped.append((chunk, f"duplicate of chunk #{duplicate_of}"))
+            dup_dropped.append((chunk, f"duplicate of chunk #{duplicate_of}"))
         else:
             kept.append((i, chunk, s))
             kept_tokens.append(candidate_tokens)
 
-    # max_chunks cap — applied last, on the already-deduped, score-sorted list.
+    # 3. min_chunks floor: backfill the best below-threshold chunks (still
+    # dedup-checked — a near-duplicate adds no information) until we reach
+    # the floor. Prevents the catastrophic "sent the LLM zero context" case.
+    backfilled: set[int] = set()
+    if config.min_chunks > 0 and len(kept) < config.min_chunks:
+        for i, chunk, s in below:
+            if len(kept) >= config.min_chunks:
+                break
+            candidate_tokens = _tokenize(chunk.text)
+            if any(
+                _jaccard(candidate_tokens, kt) >= config.dedup_threshold
+                for kt in kept_tokens
+            ):
+                continue
+            kept.append((i, chunk, s))
+            kept_tokens.append(candidate_tokens)
+            backfilled.add(i)
+
+    # Dropped-reason ordering matches the historical behavior: threshold
+    # drops (score order) first, then duplicate drops, then cap drops.
+    for i, chunk, s in below:
+        if i not in backfilled:
+            dropped.append((chunk, f"below threshold ({s:.2f} < {cutoff:.2f})"))
+    dropped.extend(dup_dropped)
+
+    # 4. Optional diversity-aware reorder (matters when max_chunks truncates).
+    if config.selection == "mmr":
+        kept = _mmr_order(kept, kept_tokens, config.mmr_lambda)
+
+    # 5. max_chunks cap — applied last, on the already-deduped, selected list.
     if config.max_chunks is not None and len(kept) > config.max_chunks:
         overflow = kept[config.max_chunks:]
         kept = kept[: config.max_chunks]

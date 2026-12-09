@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-12-09T04:08:03+00:00",
+  "provider": "direct_zen",
+  "model": "claude-haiku-4-5",
+  "judge": "self",
+  "n": 50,
+  "n_completed": 50,
+  "errors": 0,
+  "error_details": [],
+  "raw": {
+    "n": 50,
+    "prompt_tokens_mean": 1566.5,
+    "completion_tokens_mean": 98.9,
+    "cost_usd_per_call": 0.002061,
+    "cost_usd_total": 0.103042,
+    "latency_ms_p50": 1892.1,
+    "context_precision_mean": 0.184
+  },
+  "curated": {
+    "n": 50,
+    "prompt_tokens_mean": 674.2,
+    "completion_tokens_mean": 104.2,
+    "cost_usd_per_call": 0.001195,
+    "cost_usd_total": 0.059759,
+    "latency_ms_p50": 1936.8,
+    "context_precision_mean": 0.283
+  },
+  "quality": {
+    "relevance": {
+      "baseline_mean": 0.757,
+      "optimized_mean": 0.569,
+      "delta": -0.188,
+      "n_baseline": 50,
+      "n_optimized": 50,
+      "n": 50,
+      "ci_low": -0.294,
+      "ci_high": -0.081,
+      "significant": true,
+      "effect_size_pct": 0.0
+    },
+    "completeness": {
+      "baseline_mean": 0.845,
+      "optimized_mean": 0.541,
+      "delta": -0.304,
+      "n_baseline": 50,
+      "n_optimized": 50,
+      "n": 50,
+      "ci_low": -0.444,
+      "ci_high": -0.167,
+      "significant": true,
+      "effect_size_pct": -5.0
+    }
+  },
+  "quality_gate": {
+    "n": 50,
+    "min_n": 20,
+    "low_n": false,
+    "verified": true,
+    "significant_metrics": [
+      "completeness",
+      "relevance"
+    ],
+    "reasons": [],
+    "per_metric": {
+      "completeness": {
+        "ci_low": -0.444,
+        "ci_high": -0.167,
+        "significant": true,
+        "effect_size_pct": -5.0
+      },
+      "relevance": {
+        "ci_low": -0.294,
+        "ci_high": -0.081,
+        "significant": true,
+        "effect_size_pct": 0.0
+      }
+    }
+  },
+  "curation": {
+    "mean_drop_rate": 0.602,
+    "total_dedup_drops": 0
+  },
+  "delta": {
+    "prompt_tokens_delta_mean": -892.3,
+    "cost_delta_usd_per_call": -0.000866,
+    "context_precision_delta": 0.099
+  },
+  "dataset": "bench/data/hotpotqa_sample.json"
+}

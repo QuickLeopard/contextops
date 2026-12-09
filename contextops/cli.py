@@ -372,12 +372,28 @@ def compare(baseline_json: str, optimized_json: str | None) -> None:
 @click.option("--dedup-threshold", default=0.9, type=float,
               help="Jaccard similarity above which chunks are considered duplicates")
 @click.option("--max-chunks", default=None, type=int, help="Optional hard cap on kept chunks")
+@click.option("--min-chunks", default=0, type=int,
+              help="Floor: backfill best below-threshold chunks up to this many")
+@click.option("--threshold-mode", default="absolute",
+              type=click.Choice(["absolute", "relative"]),
+              help="'relative' uses --relative-threshold × the best chunk's score as the cutoff")
+@click.option("--relative-threshold", default=0.5, type=float,
+              help="Relative mode: keep chunks scoring >= this fraction of the top score")
+@click.option("--selection", default="threshold", type=click.Choice(["threshold", "mmr"]),
+              help="'mmr' = diversity-aware order, so --max-chunks keeps a diverse set")
+@click.option("--mmr-lambda", default=0.5, type=float,
+              help="MMR tradeoff: 1.0 = pure relevance, 0.0 = pure diversity")
 def curate(
     chunks_json: str,
     weights: str,
     threshold: float,
     dedup_threshold: float,
     max_chunks: int | None,
+    min_chunks: int,
+    threshold_mode: str,
+    relative_threshold: float,
+    selection: str,
+    mmr_lambda: float,
 ) -> None:
     """Filter retrieved RAG chunks down to the ones worth paying tokens for."""
     raw_chunks = json.loads(Path(chunks_json).read_text())
@@ -395,6 +411,11 @@ def curate(
         threshold=threshold,
         dedup_threshold=dedup_threshold,
         max_chunks=max_chunks,
+        min_chunks=min_chunks,
+        threshold_mode=threshold_mode,
+        relative_threshold=relative_threshold,
+        selection=selection,
+        mmr_lambda=mmr_lambda,
     )
     result = run_curate(chunks, config)
 

@@ -136,11 +136,31 @@ similarity-only curation cut cost 24% but **measurably hurt completeness**
 33% of distractors, and HotpotQA questions need *both* gold paragraphs to
 answer fully. That's the real precision/recall tradeoff of chunk filtering
 (HotpotQA distractors are designed to be lexically close to gold — the
-hard case, mirroring the synthetic `adversarial_noise` style). The
-threshold is a per-workload tuning knob, and this harness exists precisely
-to measure where *your* data sits on that curve — run
-`scripts/fetch_hotpotqa.py --offline` for the deterministic gold-recall
-analysis at each threshold.
+hard case, mirroring the synthetic `adversarial_noise` style).
+
+**Follow-up (v0.5 selection improvements):** that measured weakness
+motivated three new `CuratorConfig` knobs — `min_chunks` (a floor that
+backfills the best below-threshold chunks), `threshold_mode="relative"`
+(cutoff as a fraction of the *best* chunk's score — robust to any
+retriever's score scale), and `selection="mmr"` (Maximal Marginal
+Relevance: diversity-aware ordering so a `max_chunks` cap keeps a diverse
+set instead of near-identical top-scorers). Deterministically, MMR raised
+the fraction of items keeping **all** their gold paragraphs from 24% → 34%
+at the same cap. Re-running the same bench with the new knobs:
+
+| Config | Tokens Δ | Cost Δ | Relevance Δ | Completeness Δ |
+|---|---|---|---|---|
+| v1: absolute t=0.10 | −30% | −24% | −0.047 (n.s.) | **−0.224 (significant)** |
+| v2 recall: relative 0.4 + min_chunks 3 | −16% | −13% | +0.023 (n.s.) | −0.062 (n.s.) — **regression eliminated** |
+| v2 budget: relative 0.5 + min_chunks 3 + MMR + cap 4 | −57% | −42% | −0.188 (significant) | −0.304 (significant) |
+
+The honest takeaways: (1) the v2 "recall" config achieves **statistical
+quality parity** while still cutting cost — the completeness regression is
+gone; (2) an aggressive 4-chunk cap on multi-hop data damages quality no
+matter how cleverly you select — the harness flags it as verified-harmful,
+which is exactly what it's for. Pick your point on the curve per workload
+and measure it: `scripts/fetch_hotpotqa.py --offline` prints the
+threshold-tradeoff table on real data in seconds, no LLM required.
 
 ## ⚠️ When this doesn't help
 

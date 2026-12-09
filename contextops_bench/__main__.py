@@ -356,6 +356,19 @@ def _add_curator_args(parser: argparse.ArgumentParser) -> None:
                              "--threshold applies to raw similarity.")
     parser.add_argument("--dedup-threshold", type=float, default=0.9,
                         help="curate() Jaccard dedup threshold")
+    parser.add_argument("--min-chunks", type=int, default=0,
+                        help="curate() floor: backfill best below-threshold chunks up to this many")
+    parser.add_argument("--threshold-mode", default="absolute",
+                        choices=["absolute", "relative"],
+                        help="'relative' uses --relative-threshold × the best chunk's score")
+    parser.add_argument("--relative-threshold", type=float, default=0.5,
+                        help="Relative mode: keep chunks scoring >= this fraction of the top score")
+    parser.add_argument("--selection", default="threshold", choices=["threshold", "mmr"],
+                        help="'mmr' = diversity-aware order, so --max-chunks keeps a diverse set")
+    parser.add_argument("--mmr-lambda", type=float, default=0.5,
+                        help="MMR tradeoff: 1.0 = pure relevance, 0.0 = pure diversity")
+    parser.add_argument("--max-chunks", type=int, default=None,
+                        help="curate() hard cap on kept chunks (applied after MMR reorder)")
     parser.add_argument("--metrics", default="relevance,completeness",
                         help="Comma-separated judge metrics")
     parser.add_argument("--max-tokens", type=int, default=200,
@@ -520,6 +533,12 @@ def curator(args) -> int:
         weights=_parse_weights(args.weights),
         threshold=args.threshold,
         dedup_threshold=args.dedup_threshold,
+        min_chunks=args.min_chunks,
+        threshold_mode=args.threshold_mode,
+        relative_threshold=args.relative_threshold,
+        selection=args.selection,
+        mmr_lambda=args.mmr_lambda,
+        max_chunks=args.max_chunks,
     )
     metrics = [m.strip() for m in args.metrics.split(",") if m.strip()]
 

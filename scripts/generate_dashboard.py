@@ -137,6 +137,7 @@ def _load_curator_runs() -> list[dict]:
             continue
         runs.append({
             "path": str(path.relative_to(ROOT)),
+            "label": path.name.removesuffix(".curator_summary.json"),
             "provider": data.get("provider", "unknown"),
             "model": data.get("model", "unknown"),
             "data": data,
@@ -194,6 +195,7 @@ def _render_curator_rows(curator_runs: list[dict]) -> str:
             f"""<tr class="hover:bg-slate-50">
   <td class="px-6 py-3 font-medium">{r['provider']}</td>
   <td class="px-6 py-3 text-slate-600">{r['model']}</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">{r.get('label', '')}</td>
   <td class="px-6 py-3 text-slate-600 text-xs">{data.get('dataset', 'synthetic')}</td>
   <td class="px-6 py-3 text-right">{data.get('n', 0)}</td>
   <td class="px-6 py-3 text-right {tokens_class}">{tokens_delta:+.1f}</td>
@@ -233,6 +235,7 @@ def _render_curator_section(curator_runs: list[dict]) -> str:
             <tr>
               <th class="text-left px-6 py-3 font-medium">Provider</th>
               <th class="text-left px-6 py-3 font-medium">Model</th>
+              <th class="text-left px-6 py-3 font-medium">Run</th>
               <th class="text-left px-6 py-3 font-medium">Dataset</th>
               <th class="text-right px-6 py-3 font-medium">n</th>
               <th class="text-right px-6 py-3 font-medium">Tokens &Delta;</th>
