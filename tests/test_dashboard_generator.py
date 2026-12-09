@@ -319,6 +319,12 @@ def test_generate_dashboard_script_produces_html(tmp_path, monkeypatch):
     assert "chart.js" in html
     assert "tailwindcss" in html
 
+    # The root redirect page must exist so the GitHub Pages site URL works
+    # (Pages serves /docs at the root, but the dashboard is at /docs/dashboard/).
+    redirect = tmp_path / "docs" / "index.html"
+    assert redirect.exists()
+    assert './dashboard/' in redirect.read_text()
+
 
 def test_generate_dashboard_script_with_only_curator_runs(tmp_path, monkeypatch):
     """Regression test: the dashboard must not early-return when there are

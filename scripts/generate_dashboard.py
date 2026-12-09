@@ -594,7 +594,29 @@ def main() -> None:
     )
 
     output.write_text(html)
+
+    # GitHub Pages serves the /docs folder root at the site URL, but the
+    # dashboard lives at docs/dashboard/index.html — so the root URL would
+    # 404 ("you must provide an index.html file") even with Pages enabled.
+    # Write a redirect page at docs/index.html so the root URL works.
+    redirect = OUTPUT_DIR.parent / "index.html"
+    redirect.write_text(
+        """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="0; url=./dashboard/">
+<title>ContextOps Benchmark Dashboard</title>
+<link rel="canonical" href="./dashboard/">
+</head>
+<body>
+<p>Redirecting to the <a href="./dashboard/">ContextOps benchmark dashboard</a>&hellip;</p>
+</body>
+</html>
+"""
+    )
     print(f"Wrote dashboard to {output} ({len(runs)} runs, {len(curator_runs)} curator runs)")
+    print(f"Wrote root redirect to {redirect}")
 
 
 if __name__ == "__main__":
