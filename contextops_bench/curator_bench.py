@@ -18,6 +18,7 @@ from __future__ import annotations
 import json as jsonlib
 import random
 import statistics
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -414,21 +415,46 @@ def _render(prompt: Prompt) -> str:
     return "\n\n".join(content for _, content in prompt.sections())
 
 
-def _complete_text(client: Any, *, model: str, prompt_str: str, max_tokens: int = 64) -> tuple[str, dict]:
-    """Call `client.complete()` with a single user message. Returns (text, stats)."""
-    resp = client.complete(
-        model=model,
-        messages=[{"role": "user", "content": prompt_str or "(empty)"}],
-        temperature=0.0,
-        max_tokens=max_tokens,
-    )
-    raw = resp.raw if isinstance(resp.raw, dict) else {}
-    return resp.text, {
-        "prompt_tokens": resp.prompt_tokens,
-        "completion_tokens": resp.completion_tokens,
-        "cost_usd": resp.cost_usd,
-        "latency_ms": raw.get("_latency_ms", 0.0),
-    }
+def _complete_text(
+    client: Any,
+    *,
+    model: str,
+    prompt_str: str,
+    max_tokens: int = 64,
+    retries: int = 1,
+    backoff_s: float = 2.0,
+) -> tuple[str, dict]:
+    """Call `client.complete()` with a single user message. Returns (text, stats).
+
+    Retries transient failures (dropped connections, 5xx, timeouts) with
+    linear backoff before giving up — a 100+ call bench run over the public
+    internet WILL hit transient errors, and one dropped connection should
+    not kill the whole run. Non-transient errors (auth, bad request) just
+    fail after the same small number of attempts; the per-item guard in
+    `run_curator_bench` records and skips them.
+    """
+    last_exc: Optional[Exception] = None
+    for attempt in range(retries + 1):
+        try:
+            resp = client.complete(
+                model=model,
+                messages=[{"role": "user", "content": prompt_str or "(empty)"}],
+                temperature=0.0,
+                max_tokens=max_tokens,
+            )
+            raw = resp.raw if isinstance(resp.raw, dict) else {}
+            return resp.text, {
+                "prompt_tokens": resp.prompt_tokens,
+                "completion_tokens": resp.completion_tokens,
+                "cost_usd": resp.cost_usd,
+                "latency_ms": raw.get("_latency_ms", 0.0),
+            }
+        except Exception as exc:  # noqa: BLE001 — deliberate broad retry
+            last_exc = exc
+            if attempt < retries:
+                time.sleep(backoff_s * (attempt + 1))
+    assert last_exc is not None
+    raise last_exc
 
 
 class _ClientAsJudge:
@@ -458,10 +484,20 @@ class _ClientAsJudge:
         if getattr(self._client, "supports_split_messages", False) and messages and messages[0]["role"] == "system":
             kwargs["system"] = messages[0]["content"]
             messages = messages[1:]
-        resp = self._client.complete(
-            model=model, messages=messages, temperature=temperature, max_tokens=self._max_tokens, **kwargs,
-        )
-        return resp.text
+        last_exc: Optional[Exception] = None
+        for attempt in range(2):  # one retry — same transient-error policy as _complete_text
+            try:
+                resp = self._client.complete(
+                    model=model, messages=messages, temperature=temperature,
+                    max_tokens=self._max_tokens, **kwargs,
+                )
+                return resp.text
+            except Exception as exc:  # noqa: BLE001 — deliberate broad retry
+                last_exc = exc
+                if attempt == 0:
+                    time.sleep(2.0)
+        assert last_exc is not None
+        raise last_exc
 
 
 def evaluate_curator_quality_gate(
@@ -601,7 +637,11 @@ def run_curator_bench(
     drop_rates: list[float] = []
     dedup_drop_count = 0
 
-    for item in items:
+    errors: list[dict] = []
+    completed_queries: list[str] = []
+    completed_expecteds: list[str] = []
+
+    for idx, item in enumerate(items):
         curation_result: CurationResult = curate(item.chunks, config)
 
         raw_prompt = Prompt(
@@ -615,17 +655,31 @@ def run_curator_bench(
             model=model,
         )
 
-        raw_text, raw_stats = _complete_text(
-            client, model=model, prompt_str=_render(raw_prompt), max_tokens=max_tokens
-        )
-        curated_text, curated_stats = _complete_text(
-            client, model=model, prompt_str=_render(curated_prompt), max_tokens=max_tokens
-        )
+        # Per-item guard: after `_complete_text`'s own retries, a still-
+        # failing item is recorded and skipped ENTIRELY (neither arm
+        # appends) so raw/curated stay paired by index for the judge
+        # deltas and the quality gate.
+        try:
+            raw_text, raw_stats = _complete_text(
+                client, model=model, prompt_str=_render(raw_prompt), max_tokens=max_tokens
+            )
+            curated_text, curated_stats = _complete_text(
+                client, model=model, prompt_str=_render(curated_prompt), max_tokens=max_tokens
+            )
+        except Exception as exc:  # noqa: BLE001 — record and skip the item
+            errors.append({
+                "index": idx,
+                "query": item.query[:80],
+                "error": f"{type(exc).__name__}: {exc}"[:200],
+            })
+            continue
 
         raw_records.append(raw_stats)
         curated_records.append(curated_stats)
         raw_responses.append(raw_text)
         curated_responses.append(curated_text)
+        completed_queries.append(item.query)
+        completed_expecteds.append(item.expected)
 
         # Raw arm: nothing was filtered, so "kept" = every chunk sent.
         raw_precisions.append(context_precision(item.chunks, raw_text)["precision"])
@@ -635,8 +689,10 @@ def run_curator_bench(
         drop_rates.append(len(curation_result.dropped) / n_chunks if n_chunks else 0.0)
         dedup_drop_count += sum(1 for _, reason in curation_result.dropped if "duplicate" in reason)
 
-    queries = [it.query for it in items]
-    expecteds = [it.expected for it in items]
+    # Judge only the completed items — skipped (errored) items must not
+    # shift the query/expected alignment for the surviving responses.
+    queries = completed_queries
+    expecteds = completed_expecteds
     raw_scores = score_many(
         raw_responses, metrics=metrics, judge=judge, model=judge_model,
         queries=queries, expecteds=expecteds, max_workers=max_workers,
@@ -661,6 +717,9 @@ def run_curator_bench(
         "model": model,
         "judge": judge_label,
         "n": len(items),
+        "n_completed": len(raw_records),
+        "errors": len(errors),
+        "error_details": errors[:10],
         "raw": _stats(raw_records, raw_precisions),
         "curated": _stats(curated_records, curated_precisions),
         "quality": quality_deltas,
@@ -694,6 +753,13 @@ def render_curator_summary(summary: dict, label: str = "curator_bench") -> str:
         f"provider={summary.get('provider', '?')}  model={summary.get('model', '?')}  "
         f"n={summary.get('n', 0)}"
     )
+    if summary.get("errors"):
+        lines.append(
+            f"errors: {summary['errors']} item(s) skipped after retries "
+            f"(n_completed={summary.get('n_completed', '?')})"
+        )
+        for e in (summary.get("error_details") or [])[:3]:
+            lines.append(f"  - item {e.get('index')}: {e.get('error')}")
     judge_label = summary.get("judge", "")
     if judge_label:
         lines.append(f"judge={judge_label}")

@@ -111,6 +111,37 @@ Read this table honestly:
   n ≥ 20, the error rate is ≤ 15%, and the 95% CI on the cost delta
   excludes zero. Unverified runs stay visible — we don't hide them.
 
+### RAG Curator on real retrieval noise (HotpotQA)
+
+The curator is also validated on **real data**, not just the synthetic
+generator: 50 HotpotQA (distractor) questions — each with 2 gold
+"supporting fact" paragraphs and ~8 adversarially-similar distractors —
+with real TF-IDF similarities (fetch + reproduce:
+[`scripts/fetch_hotpotqa.py`](scripts/fetch_hotpotqa.py), dataset:
+[`bench/data/hotpotqa_sample.json`](bench/data/hotpotqa_sample.json)).
+Run: `claude-haiku-4-5` via Zen, self-judged, similarity-only weights,
+threshold 0.10.
+
+| Metric | Raw (all chunks) | Curated | Delta |
+|---|---|---|---|
+| Prompt tokens / call | 1,566 | 1,091 | **−30%** |
+| Cost / call | $0.00206 | $0.00157 | **−24%** |
+| Context precision | 18.4% | 25.6% | +7.2 pt |
+| Judge: relevance | 0.757 | 0.710 | −0.047 (not significant) |
+| Judge: completeness | 0.845 | 0.621 | **−0.224 (significant)** |
+
+Read this one honestly too: on adversarial multi-hop retrieval, aggressive
+similarity-only curation cut cost 24% but **measurably hurt completeness**
+— at threshold 0.10 the curator kept 77% of gold paragraphs while dropping
+33% of distractors, and HotpotQA questions need *both* gold paragraphs to
+answer fully. That's the real precision/recall tradeoff of chunk filtering
+(HotpotQA distractors are designed to be lexically close to gold — the
+hard case, mirroring the synthetic `adversarial_noise` style). The
+threshold is a per-workload tuning knob, and this harness exists precisely
+to measure where *your* data sits on that curve — run
+`scripts/fetch_hotpotqa.py --offline` for the deterministic gold-recall
+analysis at each threshold.
+
 ## ⚠️ When this doesn't help
 
 Prefix caching is not free money. Reordering won't save you anything —

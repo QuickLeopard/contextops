@@ -346,6 +346,14 @@ def _add_curator_args(parser: argparse.ArgumentParser) -> None:
                              "--dup-rate/--seed/--prompt-style/--embedder.")
     parser.add_argument("--threshold", type=float, default=0.6,
                         help="curate() strict cutoff score")
+    parser.add_argument("--weights", default="similarity=0.6,recency=0.2,trust=0.2",
+                        help="Comma-separated key=value curate() scoring weights. "
+                             "NOTE: recency/trust default to a neutral 1.0 when a "
+                             "dataset has no such signals, putting a floor under "
+                             "every score — for real datasets with similarity-only "
+                             "scores (e.g. HotpotQA), pass "
+                             "'--weights similarity=1.0,recency=0,trust=0' so "
+                             "--threshold applies to raw similarity.")
     parser.add_argument("--dedup-threshold", type=float, default=0.9,
                         help="curate() Jaccard dedup threshold")
     parser.add_argument("--metrics", default="relevance,completeness",
@@ -367,6 +375,20 @@ def _add_curator_args(parser: argparse.ArgumentParser) -> None:
                         help="Use LiteLLMJudge (requires a separate litellm-compatible "
                              "credential, e.g. OPENAI_API_KEY) instead of self-judging "
                              "via the same client/key as --provider.")
+
+
+def _parse_weights(raw: str) -> dict[str, float]:
+    """Parse 'similarity=0.6,recency=0.2,trust=0.2' into a weights dict.
+
+    Mirrors the `contextops curate --weights` CLI parsing (contextops/cli.py).
+    """
+    weights: dict[str, float] = {}
+    for pair in raw.split(","):
+        if "=" not in pair:
+            raise ValueError(f"Invalid weights entry: {pair!r}. Use key=value.")
+        key, value = pair.split("=", 1)
+        weights[key.strip()] = float(value)
+    return weights
 
 
 def _select_curator_judge(
@@ -494,7 +516,11 @@ def curator(args) -> int:
         prompt_style=args.prompt_style,
         embedder=args.embedder,
     )
-    config = CuratorConfig(threshold=args.threshold, dedup_threshold=args.dedup_threshold)
+    config = CuratorConfig(
+        weights=_parse_weights(args.weights),
+        threshold=args.threshold,
+        dedup_threshold=args.dedup_threshold,
+    )
     metrics = [m.strip() for m in args.metrics.split(",") if m.strip()]
 
     summary = run_curator_bench(

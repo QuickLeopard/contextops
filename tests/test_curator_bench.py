@@ -494,3 +494,104 @@ def test_load_curation_dataset_feeds_run_curator_bench(tmp_path):
         metrics=["relevance"], judge_model="echo",
     )
     assert summary["n"] == 5
+
+
+# --- Transient-error hardening (retry + per-item skip) ---
+
+
+class _FlakyClient(_FakeAnswerClient):
+    """Fails `fail_times` calls (transient), then behaves like _FakeAnswerClient.
+    If `always_fail_marker` is set, any prompt containing it always raises."""
+
+    def __init__(self, *, fail_times: int = 0, always_fail_marker: str = ""):
+        self._remaining_failures = fail_times
+        self._always_fail_marker = always_fail_marker
+        self.calls = 0
+
+    def complete(self, *, model: str, messages: list[dict],
+                 temperature: float = 0.0, max_tokens: int = 64) -> CompletionResponse:
+        self.calls += 1
+        prompt_str = messages[-1]["content"] if messages else ""
+        if self._always_fail_marker and self._always_fail_marker in prompt_str:
+            raise ConnectionError("permanent failure for marker item")
+        if self._remaining_failures > 0:
+            self._remaining_failures -= 1
+            raise ConnectionError("transient drop")
+        return super().complete(
+            model=model, messages=messages, temperature=temperature, max_tokens=max_tokens,
+        )
+
+
+def _three_items():
+    from contextops.curator import DocumentChunk as DC
+
+    return [
+        CurationBenchItem(
+            query=q, expected="Paris",
+            chunks=[
+                DC(text="Paris is the capital of France.", similarity=0.9),
+                DC(text="Unrelated filler about weather patterns.", similarity=0.1),
+            ],
+        )
+        for q in ("What is the capital of France?", "TRIGGER_FAIL query?", "Capital of France again?")
+    ]
+
+
+def test_complete_text_retries_transient_errors(monkeypatch):
+    import contextops_bench.curator_bench as cb
+
+    monkeypatch.setattr(cb.time, "sleep", lambda _s: None)
+    client = _FlakyClient(fail_times=1)
+    summary = run_curator_bench(
+        _three_items(), client=client, model="fake-model", judge=EchoJudge(),
+        metrics=["relevance"], judge_model="echo",
+    )
+    assert summary["errors"] == 0
+    assert summary["n_completed"] == 3
+
+
+def test_run_curator_bench_skips_failing_item_keeps_arms_paired(monkeypatch):
+    import contextops_bench.curator_bench as cb
+
+    monkeypatch.setattr(cb.time, "sleep", lambda _s: None)
+    client = _FlakyClient(always_fail_marker="TRIGGER_FAIL")
+    summary = run_curator_bench(
+        _three_items(), client=client, model="fake-model", judge=EchoJudge(),
+        metrics=["relevance"], judge_model="echo",
+    )
+    assert summary["n"] == 3
+    assert summary["n_completed"] == 2
+    assert summary["errors"] == 1
+    assert summary["error_details"][0]["index"] == 1
+    assert "ConnectionError" in summary["error_details"][0]["error"]
+    # Arms stay paired: both sides judged exactly the 2 completed items.
+    assert summary["raw"]["n"] == 2
+    assert summary["curated"]["n"] == 2
+
+
+def test_render_curator_summary_shows_errors(monkeypatch):
+    import contextops_bench.curator_bench as cb
+
+    monkeypatch.setattr(cb.time, "sleep", lambda _s: None)
+    client = _FlakyClient(always_fail_marker="TRIGGER_FAIL")
+    summary = run_curator_bench(
+        _three_items(), client=client, model="fake-model", judge=EchoJudge(),
+        metrics=["relevance"], judge_model="echo",
+    )
+    text = render_curator_summary(summary, "test")
+    assert "errors: 1 item(s) skipped" in text
+    assert "item 1" in text
+
+
+def test_client_as_judge_retries_transient_errors(monkeypatch):
+    import contextops_bench.curator_bench as cb
+
+    monkeypatch.setattr(cb.time, "sleep", lambda _s: None)
+    client = _FlakyClient(fail_times=1)
+    judge = _ClientAsJudge(client)
+    text = judge.complete(
+        model="fake-model",
+        messages=[{"role": "user", "content": "Paris is nice. Rate it."}],
+    )
+    assert text  # succeeded after one retry
+    assert client.calls == 2

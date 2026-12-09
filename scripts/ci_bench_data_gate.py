@@ -60,6 +60,13 @@ def changed_summary_files(base_ref: str) -> list[Path]:
 def check_summary_file(path: Path) -> tuple[bool, list[str]]:
     """Evaluate one summary.json's quality gate.
 
+    Routes by file kind: `*.curator_summary.json` files (RAG curator bench)
+    carry their own embedded `quality_gate` computed by
+    `contextops_bench.curator_bench.evaluate_curator_quality_gate` at run
+    time (the per-item judge scores needed to recompute it aren't stored in
+    the summary), so the gate trusts that embedded verdict. Everything else
+    goes through `contextops_bench.quality.evaluate_quality_gate`.
+
     Returns (ok, reasons). `ok=False` means this file must not merge as-is;
     `reasons` explains why (empty list if `ok=True` or the file is
     malformed/missing — malformed files are reported as failures too, since
@@ -73,6 +80,13 @@ def check_summary_file(path: Path) -> tuple[bool, list[str]]:
         return False, [f"{path} is not valid JSON: {e}"]
     if not isinstance(data, dict):
         return False, [f"{path} does not contain a JSON object"]
+
+    if path.name.endswith(".curator_summary.json"):
+        gate = data.get("quality_gate") or {}
+        if gate.get("verified"):
+            return True, []
+        reasons = list(gate.get("reasons") or ["curator summary has no verified quality_gate"])
+        return False, reasons
 
     provider, model = _parse_filename(path)
     runtime_provider, runtime_model = _runtime_provider_model(provider, model, data)

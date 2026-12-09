@@ -160,6 +160,44 @@
     </section>
 
     
+    <section class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-10">
+      <h2 class="text-lg font-semibold p-6 border-b border-slate-200">RAG Curator Bench</h2>
+      <p class="text-xs text-slate-400 px-6 pt-2 pb-4">
+        Raw (uncurated top-K chunks) vs curated (<code>contextops.curator.curate()</code>-filtered)
+        on the same synthetic noisy-retrieval dataset, same query, same LLM. Context precision is
+        the fraction of kept chunks reflected in the response (n-gram overlap heuristic, no extra
+        LLM call). Quality &Delta; is judge-metric delta, curated minus raw.
+      </p>
+      <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+          <thead class="bg-slate-100 text-slate-600">
+            <tr>
+              <th class="text-left px-6 py-3 font-medium">Provider</th>
+              <th class="text-left px-6 py-3 font-medium">Model</th>
+              <th class="text-right px-6 py-3 font-medium">n</th>
+              <th class="text-right px-6 py-3 font-medium">Tokens &Delta;</th>
+              <th class="text-right px-6 py-3 font-medium">Cost &Delta;/call</th>
+              <th class="text-right px-6 py-3 font-medium">Context precision (raw &rarr; curated)</th>
+              <th class="text-left px-6 py-3 font-medium">Quality &Delta; (curated&minus;raw)</th>
+              <th class="text-left px-6 py-3 font-medium">Quality gate</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr class="hover:bg-slate-50">
+  <td class="px-6 py-3 font-medium">direct_zen</td>
+  <td class="px-6 py-3 text-slate-600">claude-haiku-4-5</td>
+  <td class="px-6 py-3 text-right">50</td>
+  <td class="px-6 py-3 text-right text-emerald-600">-475.2</td>
+  <td class="px-6 py-3 text-right text-emerald-600">$-0.000496</td>
+  <td class="px-6 py-3 text-right text-emerald-600">18.4% &rarr; 25.6%</td>
+  <td class="px-6 py-3 text-slate-600 text-xs">relevance: -0.047, completeness: -0.224</td>
+  <td class="px-6 py-3"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700" title="significant: completeness; judge=self-judged — same/sibling model graded its own answers">verified</span></td>
+</tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
   </div>
 
   <script>

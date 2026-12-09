@@ -99,3 +99,33 @@ def test_check_summary_file_fails_cache_marker_dropped_path(tmp_path):
     ok, reasons = check_summary_file(path)
     assert ok is False
     assert any("cache_hit_rate is not measurable" in r for r in reasons)
+
+
+def test_check_summary_file_curator_summary_uses_embedded_gate(tmp_path):
+    path = tmp_path / "hotpotqa_zen_haiku.curator_summary.json"
+    path.write_text(json.dumps({
+        "provider": "direct_zen", "model": "claude-haiku-4-5", "n": 50,
+        "quality_gate": {"verified": True, "reasons": [], "significant_metrics": ["completeness"]},
+    }))
+    ok, reasons = check_summary_file(path)
+    assert ok is True
+    assert reasons == []
+
+
+def test_check_summary_file_curator_summary_fails_unverified(tmp_path):
+    path = tmp_path / "run.curator_summary.json"
+    path.write_text(json.dumps({
+        "provider": "echo", "model": "echo", "n": 5,
+        "quality_gate": {"verified": False, "reasons": ["n=5 < min_n=20"]},
+    }))
+    ok, reasons = check_summary_file(path)
+    assert ok is False
+    assert any("min_n" in r for r in reasons)
+
+
+def test_check_summary_file_curator_summary_missing_gate_fails(tmp_path):
+    path = tmp_path / "run.curator_summary.json"
+    path.write_text(json.dumps({"provider": "echo", "n": 50}))
+    ok, reasons = check_summary_file(path)
+    assert ok is False
+    assert reasons
