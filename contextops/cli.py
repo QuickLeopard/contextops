@@ -37,6 +37,8 @@ from contextops.judge import list_metrics
 from contextops.logger import DEFAULT_DB_PATH, Logger
 from contextops.models import Prompt
 from contextops.optimizer import DEFAULT_CONFIG
+from contextops.proxy import DEFAULT_PORT as PROXY_DEFAULT_PORT
+from contextops.proxy import serve as serve_proxy
 
 console = Console()
 
@@ -381,6 +383,23 @@ def doctor(limit: int, target_hit_rate: float | None, db: str | None, as_json: b
         )
     elif report.total_calls and report.healthy:
         console.print("[green]No issues found — your cache is healthy.[/green]")
+
+
+@main.command()
+@click.option("--upstream", default="zen", type=click.Choice(["zen", "anthropic"]),
+              help="Real provider to forward to (API key read from env)")
+@click.option("--model", default=None, required=True, help="Default model to forward")
+@click.option("--port", default=PROXY_DEFAULT_PORT, type=int, help="Local port to listen on")
+@click.option("--host", default="127.0.0.1", help="Local interface to bind")
+def proxy(upstream: str, model: str, port: int, host: str) -> None:
+    """Run a local Anthropic/OpenAI-compatible endpoint that reorders prompts
+    for cache friendliness and logs every call.
+
+    Point your harness's custom-provider base URL at
+    http://127.0.0.1:<port> — Pi models.json, OpenCode provider config,
+    or anything reading ANTHROPIC_BASE_URL — no code changes needed.
+    """
+    serve_proxy(upstream=upstream, model=model, port=port, host=host)
 
 
 @main.command()

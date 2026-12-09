@@ -1,0 +1,86 @@
+{
+  "generated_at": "2026-12-09T08:12:57+00:00",
+  "provider": "zen",
+  "model": "claude-haiku-4-5",
+  "runs": [
+    {
+      "task": "chunk_text",
+      "arm": "direct",
+      "gate_passed": true,
+      "iterations": 1,
+      "wall_s": 5.42,
+      "calls": 2,
+      "input_tokens": 9781,
+      "output_tokens": 635,
+      "cached_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cost_usd": 0.012956
+    },
+    {
+      "task": "chunk_text",
+      "arm": "proxy",
+      "gate_passed": true,
+      "iterations": 1,
+      "wall_s": 5.21,
+      "calls": 2,
+      "input_tokens": 883,
+      "output_tokens": 635,
+      "cached_tokens": 4449,
+      "cache_creation_tokens": 4449,
+      "cost_usd": 0.01006415
+    },
+    {
+      "task": "parse_kv",
+      "arm": "direct",
+      "gate_passed": true,
+      "iterations": 1,
+      "wall_s": 4.67,
+      "calls": 2,
+      "input_tokens": 9757,
+      "output_tokens": 613,
+      "cached_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cost_usd": 0.012822
+    },
+    {
+      "task": "parse_kv",
+      "arm": "proxy",
+      "gate_passed": true,
+      "iterations": 1,
+      "wall_s": 4.7,
+      "calls": 2,
+      "input_tokens": 859,
+      "output_tokens": 613,
+      "cached_tokens": 8898,
+      "cache_creation_tokens": 0,
+      "cost_usd": 0.0048138
+    },
+    {
+      "task": "ttl_cache",
+      "arm": "direct",
+      "gate_passed": true,
+      "iterations": 1,
+      "wall_s": 5.86,
+      "calls": 2,
+      "input_tokens": 9879,
+      "output_tokens": 752,
+      "cached_tokens": 0,
+      "cache_creation_tokens": 0,
+      "cost_usd": 0.013639
+    },
+    {
+      "task": "ttl_cache",
+      "arm": "proxy",
+      "gate_passed": true,
+      "iterations": 1,
+      "wall_s": 5.76,
+      "calls": 2,
+      "input_tokens": 981,
+      "output_tokens": 752,
+      "cached_tokens": 8898,
+      "cache_creation_tokens": 0,
+      "cost_usd": 0.0056308
+    }
+  ],
+  "report_markdown": "| Task | Arm | Gate | Iters | Wall (s) | Calls | In tok | Cached | Cost |\n|---|---|---|---|---|---|---|---|---|\n| chunk_text | proxy | \u2705 pass | 1 | 5.2 | 2 | 883 | 4,449 | $0.01006 |\n| chunk_text | direct | \u2705 pass | 1 | 5.4 | 2 | 9,781 | 0 | $0.01296 |\n| parse_kv | proxy | \u2705 pass | 1 | 4.7 | 2 | 859 | 8,898 | $0.00481 |\n| parse_kv | direct | \u2705 pass | 1 | 4.7 | 2 | 9,757 | 0 | $0.01282 |\n| ttl_cache | proxy | \u2705 pass | 1 | 5.8 | 2 | 981 | 8,898 | $0.00563 |\n| ttl_cache | direct | \u2705 pass | 1 | 5.9 | 2 | 9,879 | 0 | $0.01364 |\n\n### Totals\n\n| Arm | Gate (all tasks) | Wall total | Cached tokens | Cost total |\n|---|---|---|---|---|\n| direct | \u2705 | 15.9s | 0 | $0.03942 |\n| proxy (ContextOps) | \u2705 | 15.7s | 22,245 | $0.02051 |\n\n**Cost \u0394: -48.0%** \u00b7 **Wall \u0394: -1.8%** \u00b7 Quality gates identical: True"
+}

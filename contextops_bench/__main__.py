@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -630,6 +632,98 @@ def bigbench(args) -> int:
     return 0
 
 
+def coding(args) -> int:
+    """Coding-tasks A/B bench: same tasks through the direct API vs through
+    the contextops proxy — quality gates must match, cost must drop."""
+    import tempfile
+    import threading
+
+    from contextops.proxy import UPSTREAMS, make_server
+    from contextops_bench.coding_tasks import (
+        TASKS,
+        compare_arms,
+        direct_caller,
+        proxy_caller,
+        run_task,
+    )
+
+    tasks = TASKS
+    if args.tasks:
+        wanted = {t.strip() for t in args.tasks.split(",") if t.strip()}
+        tasks = [t for t in TASKS if t.name in wanted]
+        missing = wanted - {t.name for t in tasks}
+        if missing:
+            print(f"[coding] unknown task(s) {sorted(missing)}; available: {[t.name for t in TASKS]}")
+            return 2
+
+    base_url, key_envs = UPSTREAMS[args.provider]
+    api_key = next((os.environ.get(k) for k in key_envs if os.environ.get(k)), "")
+    if not api_key:
+        print(f"[coding] no API key: set one of {key_envs}", file=sys.stderr)
+        return 1
+
+    arms = ["direct", "proxy"] if args.via == "both" else [args.via]
+
+    server = None
+    if "proxy" in arms:
+        server = make_server(upstream=args.provider, model=args.model, port=args.port)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        print(f"[coding] proxy arm on 127.0.0.1:{args.port} -> {base_url}")
+
+    results = []
+    try:
+        for task in tasks:
+            for arm in arms:
+                caller = (
+                    proxy_caller(port=args.port)
+                    if arm == "proxy"
+                    else direct_caller(base_url=base_url, api_key=api_key,
+                                       model=args.model, upstream=args.provider)
+                )
+                with tempfile.TemporaryDirectory() as tmp:
+                    workdir = Path(tmp) / f"{task.name}_{arm}"
+                    workdir.mkdir()
+                    print(f"[coding] task={task.name} arm={arm} ...", flush=True)
+                    r = run_task(task, caller, arm=arm, workdir=workdir,
+                                 max_iters=args.max_iters)
+                    print(f"  gate={'PASS' if r.gate_passed else 'FAIL'} "
+                          f"iters={r.iterations} wall={r.wall_s:.1f}s "
+                          f"in={r.usage.input_tokens} cached={r.usage.cache_read_tokens} "
+                          f"cost=${r.cost_usd:.5f}", flush=True)
+                    results.append(r)
+    finally:
+        if server:
+            server.shutdown()
+
+    report_md = compare_arms(results)
+    print("\n" + report_md)
+
+    label = args.label or f"coding_{args.provider}_{args.model}"
+    args.out.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "provider": args.provider,
+        "model": args.model,
+        "runs": [
+            {
+                "task": r.task, "arm": r.arm, "gate_passed": r.gate_passed,
+                "iterations": r.iterations, "wall_s": r.wall_s, "calls": r.calls,
+                "input_tokens": r.usage.input_tokens,
+                "output_tokens": r.usage.output_tokens,
+                "cached_tokens": r.usage.cache_read_tokens,
+                "cache_creation_tokens": r.usage.cache_creation_tokens,
+                "cost_usd": r.cost_usd,
+            }
+            for r in results
+        ],
+        "report_markdown": report_md,
+    }
+    summary_path = args.out / f"{label}.coding_summary.json"
+    summary_path.write_text(json.dumps(payload, indent=2))
+    print(f"[coding] summary: {summary_path}")
+    return 0 if all(r.gate_passed for r in results) else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="bench", description="ContextOps benchmark runner")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -665,6 +759,26 @@ def main() -> int:
     )
     _add_bigbench_args(p_bigbench)
     p_bigbench.set_defaults(func=bigbench)
+
+    p_coding = sub.add_parser(
+        "coding",
+        help="Coding-tasks A/B bench: direct API vs through the contextops proxy "
+             "(gate outcomes, wall time, cost)",
+    )
+    p_coding.add_argument("--via", default="both", choices=["direct", "proxy", "both"],
+                          help="Which arm(s) to run")
+    p_coding.add_argument("--provider", default="zen", choices=["zen", "anthropic"],
+                          help="Upstream provider for both arms (key from env)")
+    p_coding.add_argument("--model", default="claude-haiku-4-5",
+                          help="Model the tasks are solved with")
+    p_coding.add_argument("--tasks", default=None,
+                          help="Comma-separated task names (default: all)")
+    p_coding.add_argument("--max-iters", type=int, default=6)
+    p_coding.add_argument("--port", type=int, default=8477, help="Proxy port (proxy arm)")
+    p_coding.add_argument("--label", default=None,
+                          help="Output filename prefix; defaults to coding_<provider>_<model>.")
+    p_coding.add_argument("--out", type=Path, default=Path("bench/results"))
+    p_coding.set_defaults(func=coding)
 
     args = parser.parse_args()
     return args.func(args)

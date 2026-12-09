@@ -114,6 +114,27 @@ Read this table honestly:
   n ≥ 20, the error rate is ≤ 15%, and the 95% CI on the cost delta
   excludes zero. Unverified runs stay visible — we don't hide them.
 
+### Coding-harness A/B: real tasks through the proxy (2026-12-09)
+
+The strongest evidence isn't synthetic: three small coding tasks ("implement
+X so the pytest gate passes"), each run twice — once against the provider
+directly (no cache markers, as many harnesses call the API today), once
+through `contextops proxy` — with `claude-haiku-4-5` via Zen:
+
+| Task | direct gate | proxy gate | direct cost | proxy cost |
+|---|---|---|---|---|
+| chunk_text | ✅ pass | ✅ pass | $0.01296 | $0.01006 |
+| parse_kv | ✅ pass | ✅ pass | $0.01282 | $0.00481 |
+| ttl_cache | ✅ pass | ✅ pass | $0.01364 | $0.00563 |
+| **Total** | **3/3 pass** | **3/3 pass** | **$0.03942** | **$0.02051 (−48%)** |
+
+Wall-clock parity (15.9s → 15.7s), 22,245 tokens served from cache in the
+proxy arm vs 0 direct, and **identical quality gates in both arms** — the
+tool changed cost, never answers. Reproduce: `python -m contextops_bench
+coding --provider zen --model claude-haiku-4-5 --via both`. The same run
+also produced a measured correction to the documented cache minimums (see
+"When this doesn't help" #1).
+
 ### RAG Curator on real retrieval noise (HotpotQA)
 
 The curator is also validated on **real data**, not just the synthetic
@@ -173,6 +194,11 @@ and on some providers can *cost* you — when:
 1. **Your prompt is below the provider's cache minimum.** Anthropic
    requires ≥1024 tokens (≥2048 for Haiku) in the cached prefix; OpenAI
    requires ≥1024. A 300-token prompt never caches, no matter the order.
+   **Measured addendum (2026-12-09, OpenCode Zen + Haiku):** the real
+   threshold on that path is **~4096 tokens** — probes at 2260/3260/4010
+tokens never cached, 4102+ did. If your Zen caching silently does
+nothing, measure your actual threshold with `python -m contextops_bench`
+and pad or trim accordingly.
 2. **Your "stable" prefix isn't actually byte-identical across calls.**
    Timestamps, request IDs, randomized few-shot examples, or a rotating
    `role` string in the prefix invalidate the cache every call. We know —
@@ -223,6 +249,7 @@ your provider, or feed your observed rates back into the estimator with
 | **Estimator calibration** | `contextops calibrate` replaces the built-in hit-rate estimate with the rate *observed* in your own call log (token-weighted, per model, refuses below 20 calls). |
 | **LiteLLM auto-log (opt)** | One line to auto-log every litellm call. `pip install "contextops[integrations]"` |
 | **OpenAI SDK patch (opt)** | One line to reorder + log every `openai.OpenAI().chat.completions.create` call. |
+| **Local proxy mode** | `contextops proxy` — an Anthropic/OpenAI-compatible endpoint any harness can point its base URL at (Pi `models.json`, OpenCode config, `*_BASE_URL` env vars): reordering + cache markers + logging with zero code changes in the tool. |
 | **Public benchmark dashboard** | Auto-generated HTML dashboard from `bench/results/*.summary.json` (cache/cost) and `*.curator_summary.json` (RAG curator: token/quality impact). Published at **https://quickleopard.github.io/contextops/** (see [Dashboard hosting](#-dashboard-hosting)). |
 | **Access-aware context + audit trail** | Tag prompt sections with required roles, redact before reordering, and log inclusion/redaction decisions to local SQLite (hashes only). |
 | **Bench harness** | 1000+ prompts through Ollama, LM Studio, vLLM, TGI, OpenRouter, or direct APIs (Anthropic / OpenAI / Gemini / OpenCode-ZEN). |
@@ -498,6 +525,37 @@ To unpatch:
 from contextops.integrations.openai import unpatch
 unpatch(client)
 ```
+
+### 9. Proxy mode — point any harness at ContextOps (no code changes)
+
+`contextops proxy` runs a local Anthropic/OpenAI-compatible endpoint that
+reorders prompts, applies cache markers, and logs every call:
+
+```bash
+contextops proxy --upstream zen --model claude-haiku-4-5 --port 8377
+```
+
+Then point your tool's custom provider at it. Pi (`~/.pi/agent/models.json`):
+
+```json
+{
+  "providers": {
+    "contextops": {
+      "baseUrl": "http://127.0.0.1:8377",
+      "api": "anthropic-messages",
+      "models": [{ "id": "claude-haiku-4-5", "name": "Haiku via ContextOps" }]
+    }
+  }
+}
+```
+
+OpenCode and anything reading `ANTHROPIC_BASE_URL`/`OPENAI_BASE_URL` work
+the same way. The proxy hoists system prompts out of harness-shaped message
+lists into the cache-marked top-level `system` field, forwards responses
+untouched (streaming included), and writes usage to the local log — so
+`contextops doctor` and `contextops calibrate` see your real harness
+traffic. The endpoint also speaks a chat-only OpenAI shape (`/v1/chat/completions`)
+for `api: "openai-completions"` providers.
 
 ---
 
