@@ -107,3 +107,17 @@ def price_per_million(model: str) -> float:
         if norm == key or norm.startswith(key) and norm[len(key)] in "-:":
             return _NORMALIZED_PRICING[key]
     return DEFAULT_PRICE_PER_M
+
+
+@lru_cache(maxsize=512)
+def is_known_model(model: str) -> bool:
+    """True if `model` resolves to a real pricing-table entry (vs the default).
+
+    Same matching rule as `price_per_million` — used by `contextops doctor`
+    to flag cost estimates that are based on the fallback price.
+    """
+    norm = _normalize_model(model)
+    for key in _SORTED_KEYS:
+        if norm == key or norm.startswith(key) and norm[len(key)] in "-:":
+            return True
+    return False

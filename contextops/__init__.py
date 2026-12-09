@@ -4,6 +4,7 @@ from importlib import metadata as _metadata
 
 from contextops.optimizer import optimize, reorder, count_tokens, estimate_cache_hit
 from contextops.calibrate import calibrate, CalibrationResult
+from contextops.doctor import diagnose, DoctorReport
 from contextops.logger import Logger, CallLog
 from contextops.eval import compare, evaluate, evaluate_ab
 from contextops.judge import list_metrics
@@ -26,6 +27,8 @@ __all__ = [
     "estimate_cache_hit",
     "calibrate",
     "CalibrationResult",
+    "diagnose",
+    "DoctorReport",
     "Logger",
     "CallLog",
     "compare",

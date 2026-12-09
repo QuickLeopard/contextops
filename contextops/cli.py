@@ -31,6 +31,7 @@ from contextops.calibrate import (
 from contextops.clients import EchoJudge, LiteLLMJudge
 from contextops.curator import CuratorConfig, DocumentChunk, curate as run_curate
 from contextops.dataset import DatasetItem, load as load_dataset
+from contextops.doctor import diagnose as run_diagnose
 from contextops.eval import compare as compare_prompts, evaluate_ab
 from contextops.judge import list_metrics
 from contextops.logger import DEFAULT_DB_PATH, Logger
@@ -318,6 +319,68 @@ def calibrate(limit: int, min_calls: int, model: str | None, db: str | None,
         '  result = calibrate("<model>")\n'
         "  optimize(p, config=result.config)[/dim]"
     )
+
+
+@main.command()
+@click.option("--limit", default=1000, help="How many recent calls to analyze")
+@click.option("--target-hit-rate", default=None, type=float,
+              help="Hit-rate bar to compare against (default: the optimizer's 0.78)")
+@click.option("--db", type=click.Path(), default=None, help="Custom DB path")
+@click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON")
+def doctor(limit: int, target_hit_rate: float | None, db: str | None, as_json: bool) -> None:
+    """Diagnose your LLM cache health from the local call log.
+
+    Answers "am I overpaying, and why?" — reads ~/.contextops/calls.db and
+    reports per-model cache hit rates, below-minimum prompts, and an
+    estimated overspend vs a cache-friendly target hit rate.
+    """
+    logger = Logger(Path(db) if db else None)
+    report = run_diagnose(logger, limit=limit, target_hit_rate=target_hit_rate)
+
+    if as_json:
+        console.print_json(json.dumps({
+            "total_calls": report.total_calls,
+            "total_prompt_tokens": report.total_prompt_tokens,
+            "total_cost_usd": report.total_cost_usd,
+            "estimated_overspend_usd": report.estimated_overspend_usd,
+            "target_hit_rate": report.target_hit_rate,
+            "healthy": report.healthy,
+            "findings": [
+                {"severity": f.severity, "title": f.title,
+                 "detail": f.detail, "fix": f.fix}
+                for f in report.findings
+            ],
+        }))
+        return
+
+    if report.total_calls:
+        console.print(
+            f"[bold]Analyzed {report.total_calls:,} calls[/bold] "
+            f"({report.total_prompt_tokens:,} prompt tokens, "
+            f"${report.total_cost_usd:.4f} logged cost) "
+            f"— target hit rate {report.target_hit_rate:.0%}\n"
+        )
+
+    icons = {"critical": "[red]✗[/red]", "warn": "[yellow]⚠[/yellow]",
+             "info": "[blue]ℹ[/blue]", "ok": "[green]✓[/green]"}
+    for f in report.findings:
+        console.print(f"{icons.get(f.severity, '•')} [bold]{f.title}[/bold]")
+        console.print(f"  {f.detail}")
+        if f.fix:
+            console.print(f"  [dim]Fix: {f.fix}[/dim]")
+        console.print()
+
+    if report.estimated_overspend_usd > 0:
+        per_1k = (
+            report.estimated_overspend_usd / report.total_calls * 1000
+            if report.total_calls else 0.0
+        )
+        console.print(
+            f"[yellow]Estimated overspend: ~${report.estimated_overspend_usd:.4f} "
+            f"over the analyzed window (~${per_1k:.2f} per 1k calls at the current mix).[/yellow]"
+        )
+    elif report.total_calls and report.healthy:
+        console.print("[green]No issues found — your cache is healthy.[/green]")
 
 
 @main.command()

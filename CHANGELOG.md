@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`contextops doctor`** (`contextops/doctor.py`): cache-health diagnosis from the local call log — answers "am I overpaying, and why?" before users integrate anything. Pure `diagnose(logger)` function returns severity-ordered `Finding`s (critical/warn/info/ok) in a `DoctorReport`: per-model hit-rate verdicts (0% → "caching never engaged" with the likely causes and the Anthropic write-surcharge warning; <20% → low with per-model $ overspend; ≥60% → healthy), below-cache-minimum prompt warnings (<1024 avg tokens), unknown-pricing flags (new `pricing.is_known_model()`), thin-data refusals (<20 calls, mirrors `MIN_CALLS`), and an empty-log onboarding finding that explains how to start logging. Overspend model: `gap × prompt_tokens × price × (1 − CACHE_READ_DISCOUNT)` against a configurable `--target-hit-rate` (default: the optimizer's 0.78). CLI renders severity icons + per-finding fixes + an overspend footer (~$ per 1k calls at the current mix); `--json` for scripting. `diagnose`/`DoctorReport` exported from the package root. 15 new tests (`tests/test_doctor.py`).
+
 ## [0.5.0] — 2026-12-09
 
 The "proof" release: every headline claim is now backed by measured,
