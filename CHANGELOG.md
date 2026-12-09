@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-12-09
+
+The "works with your tools" release: local proxy mode (Pi/OpenCode/any
+base-URL-compatible harness gets ContextOps with zero code changes), the
+`contextops doctor` cache-health diagnostic, the coding-tasks A/B bench,
+and the recorded live Pi demo. Also: GitHub Pages hosting for the public
+benchmark dashboard.
+
 ### Added
 - **Recorded Pi live demo** (`docs/demo/pi_proxy_demo.gif` + `.cast`, driver `scripts/demo/pi_proxy_demo.sh`): asciinema recording of two real tasks (md2html 12-test gate + logstats 7-test gate) run by Pi through the proxy — 19/19 tests green, doctor reporting a healthy 64.4% cache hit rate on the live traffic. Self-contained script (fresh task dir, isolated `--db` log, writes/restores `~/.pi/agent/models.json`); re-record with `asciinema rec --idle-time-limit 2 -c bash scripts/demo/pi_proxy_demo.sh`. New `contextops proxy --db` flag. Task fixtures committed under `scripts/demo/` with reference-validated gates.
 - **Proxy hardening from the live Pi demo** (`contextops/proxy.py`): (1) **streaming calls are now written to the SQLite log** — previously only counters were updated, so `doctor`/`calibrate` would have seen zero traffic from streaming harnesses like Pi; (2) provenance: caller `User-Agent` + `X-ContextOps-Source` header recorded in log metadata; (3) `anthropic-beta` request headers forwarded upstream; (4) query strings stripped from path routing (Pi appends `?beta=true`); (5) `"default"`/missing model falls back to the proxy's configured model; (6) **true prompt-volume logging**: `prompt_tokens = input + cache_read + cache_creation` — Anthropic's `input_tokens` EXCLUDES the cached prefix, so input-only logging produced impossible ratios (the live demo surfaced a "191.8% cache hit rate" in `doctor`; the fix makes cached ≤ prompt everywhere). Documented security property: the proxy ignores the caller's API key and always authenticates upstream with its own env key. New tests: SSE relay + logging + provenance, beta-header forwarding.
