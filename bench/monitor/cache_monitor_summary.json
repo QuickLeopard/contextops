@@ -1,0 +1,16 @@
+{
+  "generated_at": "2026-12-09T12:45:31+00:00",
+  "status": "unchanged",
+  "provider": "direct_zen",
+  "model": "claude-haiku-4-5",
+  "engaged": true,
+  "hit_rate": 0.9977,
+  "cached_tokens": 20888,
+  "uncached_tokens": 48,
+  "cache_creation_tokens": 0,
+  "calls": 4,
+  "reasons": [
+    "first probe; establishing baseline"
+  ],
+  "note": "Automated weekly probe (scripts/cache_monitor.py). 'degraded' means provider caching behavior changed \u2014 investigate before trusting published benchmark numbers."
+}

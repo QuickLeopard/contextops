@@ -250,6 +250,7 @@ your provider, or feed your observed rates back into the estimator with
 | **LiteLLM auto-log (opt)** | One line to auto-log every litellm call. `pip install "contextops[integrations]"` |
 | **OpenAI SDK patch (opt)** | One line to reorder + log every `openai.OpenAI().chat.completions.create` call. |
 | **Local proxy mode** | `contextops proxy` — an Anthropic/OpenAI-compatible endpoint any harness can point its base URL at (Pi `models.json`, OpenCode config, `*_BASE_URL` env vars): reordering + cache markers + logging with zero code changes in the tool. |
+| **Caching canary** | Weekly automated probe (`.github/workflows/cache-monitor.yml`) that re-verifies provider caching behavior against stored state and files an issue if it silently changes. Recipes: [`docs/recipes.md`](docs/recipes.md). |
 | **Public benchmark dashboard** | Auto-generated HTML dashboard from `bench/results/*.summary.json` (cache/cost) and `*.curator_summary.json` (RAG curator: token/quality impact). Published at **https://quickleopard.github.io/contextops/** (see [Dashboard hosting](#-dashboard-hosting)). |
 | **Access-aware context + audit trail** | Tag prompt sections with required roles, redact before reordering, and log inclusion/redaction decisions to local SQLite (hashes only). |
 | **Bench harness** | 1000+ prompts through Ollama, LM Studio, vLLM, TGI, OpenRouter, or direct APIs (Anthropic / OpenAI / Gemini / OpenCode-ZEN). |
@@ -572,6 +573,9 @@ tests green, doctor reports **64.4% cache hit rate** on the live traffic):
 
 Reproduce or re-record: `bash scripts/demo/pi_proxy_demo.sh`
 (raw cast: [`docs/demo/pi_proxy_demo.cast`](docs/demo/pi_proxy_demo.cast))
+
+Recipes for other tools (OpenCode, LangChain, raw Anthropic SDK, LiteLLM) —
+all smoke-tested live: [`docs/recipes.md`](docs/recipes.md).
 
 ---
 
