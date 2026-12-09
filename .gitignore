@@ -61,4 +61,5 @@ bench/results/
 .env
 .env.local
 *.pem
-*.keydocs/launch-post.md
+*.key
+docs/launch-post.md
