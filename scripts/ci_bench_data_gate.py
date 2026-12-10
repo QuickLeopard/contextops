@@ -31,8 +31,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from contextops_bench.quality import evaluate_quality_gate  # noqa: E402
-from scripts.generate_dashboard import _parse_filename, _runtime_provider_model  # noqa: E402
+from contextops_bench.quality import evaluate_quality_gate
+from scripts.generate_dashboard import _parse_filename, _runtime_provider_model
 
 
 def changed_summary_files(base_ref: str) -> list[Path]:

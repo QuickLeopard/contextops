@@ -53,7 +53,7 @@ def install_callback(db_path: str | None = None) -> None:
                 metadata={"via": "litellm"},
             )
             logger.log(entry)
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             # Never let logging break the user's app.
             pass
 

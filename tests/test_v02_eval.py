@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from contextops.clients import EchoJudge
-from contextops.dataset import DatasetItem, load as load_dataset
+from contextops.clients import CallableJudge, EchoJudge
+from contextops.dataset import DatasetItem
+from contextops.dataset import load as load_dataset
 from contextops.eval import compare, evaluate, evaluate_ab
 from contextops.judge import list_metrics, score_many, score_one
 from contextops.models import Prompt
 from contextops.report import a_b_compare, aggregate, render_table
-from contextops.clients import CallableJudge
-
 
 SAMPLE_DATASET = [
     DatasetItem(query="What is 2+2?", expected="4", context="Basic arithmetic."),

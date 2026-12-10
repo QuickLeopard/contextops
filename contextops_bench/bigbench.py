@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import csv
 import statistics
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from contextops.models import Prompt
 from contextops.optimizer import reorder
@@ -85,7 +86,7 @@ def _execute_row(
             error="",
             model=model,
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — record the error, return a row
         return BigBenchRow(
             task_id=item.task_id,
             arm=arm,

@@ -4,9 +4,9 @@ The previous diagnostic only used the 498-token system content — under the
 1024-token cache minimum. This one uses the full preset to match what the bench
 sends. If the cache activates here but not in the bench, there's a bench bug.
 """
+import json
 import os
 import sys
-import json
 import urllib.request
 
 key = os.environ.get("OPENROUTER_API_KEY")
@@ -16,7 +16,7 @@ if not key:
 
 # Import the preset from the bench package
 sys.path.insert(0, "/Volumes/My Data/Work/Minimax Code/contextops")
-from contextops_bench.prompt_factory import AGENT_PRESETS  # noqa: E402
+from contextops_bench.prompt_factory import AGENT_PRESETS
 
 SYSTEM = AGENT_PRESETS["realistic"]["system"] + "\n\n" + AGENT_PRESETS["realistic"]["tools"]
 

@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
+import datetime as _datetime
 import json
 import sqlite3
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator, Optional
 
 from contextops.access import AccessDecision
 from contextops.models import CallLog
-
-import datetime as _datetime
 
 DEFAULT_DB_PATH = Path.home() / ".contextops" / "calls.db"
 
@@ -19,7 +18,7 @@ DEFAULT_DB_PATH = Path.home() / ".contextops" / "calls.db"
 class Logger:
     """Append-only local logger. Threadsafe enough for single-process dev use."""
 
-    def __init__(self, db_path: Optional[Path] = None):
+    def __init__(self, db_path: Path | None = None):
         self.db_path = db_path or DEFAULT_DB_PATH
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
@@ -116,12 +115,12 @@ class Logger:
         self,
         decisions: list[AccessDecision],
         *,
-        call_id: Optional[int] = None,
-        timestamp: Optional[str] = None,
+        call_id: int | None = None,
+        timestamp: str | None = None,
     ) -> list[int]:
         """Append access decisions for one prompt. Returns inserted row ids."""
 
-        ts = timestamp or _datetime.datetime.utcnow().isoformat()
+        ts = timestamp or _datetime.datetime.now(_datetime.timezone.utc).isoformat()
         row_ids: list[int] = []
         with self._connect() as conn:
             for decision in decisions:
@@ -149,7 +148,7 @@ class Logger:
     def audit_query(
         self,
         *,
-        principal_id: Optional[str] = None,
+        principal_id: str | None = None,
         limit: int = 100,
     ) -> list[dict]:
         """Return recent access-audit rows, optionally filtered by principal."""
@@ -262,7 +261,7 @@ class Logger:
 
 
 @contextmanager
-def run(db_path: Optional[Path] = None) -> Iterator[Logger]:
+def run(db_path: Path | None = None) -> Iterator[Logger]:
     """Context manager for ad-hoc logging. Mostly here for future expansion."""
     logger = Logger(db_path)
     try:

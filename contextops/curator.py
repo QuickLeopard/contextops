@@ -19,7 +19,6 @@ from __future__ import annotations
 import math
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 
 
 @dataclass
@@ -28,9 +27,9 @@ class DocumentChunk:
 
     text: str
     similarity: float                      # 0..1, required — caller-computed
-    updated_at: Optional[float] = None     # unix timestamp, optional
-    trust_score: Optional[float] = None    # 0..1, optional, caller-provided
-    metadata: Optional[dict] = None
+    updated_at: float | None = None     # unix timestamp, optional
+    trust_score: float | None = None    # 0..1, optional, caller-provided
+    metadata: dict | None = None
 
 
 @dataclass
@@ -43,7 +42,7 @@ class CuratorConfig:
     threshold: float = 0.6         # strict cutoff — chunks below this are dropped
     dedup_threshold: float = 0.9   # chunks more similar to each other than this are duplicates
     half_life_days: float = 30.0   # recency decay half-life
-    max_chunks: Optional[int] = None  # optional hard cap even after filtering
+    max_chunks: int | None = None  # optional hard cap even after filtering
     # --- v0.5 selection improvements ---
     min_chunks: int = 0            # floor: backfill top below-threshold chunks up to this many
     threshold_mode: str = "absolute"   # "absolute" (use `threshold`) | "relative" (fraction of best score)
@@ -70,7 +69,7 @@ def _normalized_weights(weights: dict[str, float]) -> dict[str, float]:
     return {k: v / total for k, v in weights.items()}
 
 
-def _recency_score(updated_at: Optional[float], half_life_days: float, now: float) -> float:
+def _recency_score(updated_at: float | None, half_life_days: float, now: float) -> float:
     """Exponential half-life decay: a doc from today scores ~1.0, a doc aged
     exactly `half_life_days` scores 0.5, older docs decay further. Unknown
     recency is treated neutrally (1.0) — we don't want to punish chunks just
@@ -82,12 +81,12 @@ def _recency_score(updated_at: Optional[float], half_life_days: float, now: floa
     return math.pow(0.5, age_days / half_life_days) if half_life_days > 0 else 1.0
 
 
-def _trust_score(trust_score: Optional[float]) -> float:
+def _trust_score(trust_score: float | None) -> float:
     """Unknown trust is treated neutrally (1.0), same rationale as recency."""
     return 1.0 if trust_score is None else trust_score
 
 
-def score_chunk(chunk: DocumentChunk, config: CuratorConfig, *, now: Optional[float] = None) -> float:
+def score_chunk(chunk: DocumentChunk, config: CuratorConfig, *, now: float | None = None) -> float:
     """Combined 0..1 score for one chunk. Pure function — deterministic given
     `now` (defaults to current time only for the `updated_at` decay term)."""
     now = time.time() if now is None else now
@@ -115,10 +114,10 @@ def _jaccard(a: set[str], b: set[str]) -> float:
 
 
 def _mmr_order(
-    kept: list[tuple[int, "DocumentChunk", float]],
+    kept: list[tuple[int, DocumentChunk, float]],
     kept_tokens: list[set[str]],
     lambda_: float,
-) -> list[tuple[int, "DocumentChunk", float]]:
+) -> list[tuple[int, DocumentChunk, float]]:
     """Reorder `kept` by Maximal Marginal Relevance.
 
     Greedy selection: start with the highest-scored chunk, then repeatedly
@@ -152,9 +151,9 @@ def _mmr_order(
 
 def curate(
     chunks: list[DocumentChunk],
-    config: Optional[CuratorConfig] = None,
+    config: CuratorConfig | None = None,
     *,
-    now: Optional[float] = None,
+    now: float | None = None,
 ) -> CurationResult:
     """Filter `chunks` down to the ones worth paying tokens for.
 
@@ -216,7 +215,7 @@ def curate(
     dup_dropped: list[tuple[DocumentChunk, str]] = []
     for i, chunk, s in survivors:
         candidate_tokens = _tokenize(chunk.text)
-        duplicate_of: Optional[int] = None
+        duplicate_of: int | None = None
         for kept_idx, (orig_i, _, _) in enumerate(kept):
             if _jaccard(candidate_tokens, kept_tokens[kept_idx]) >= config.dedup_threshold:
                 duplicate_of = orig_i
@@ -270,7 +269,7 @@ def curate(
     )
 
 
-def build_documents(chunks: list[DocumentChunk], config: Optional[CuratorConfig] = None) -> tuple[str, CurationResult]:
+def build_documents(chunks: list[DocumentChunk], config: CuratorConfig | None = None) -> tuple[str, CurationResult]:
     """Curate `chunks` and join the survivors into a single string suitable
     for `Prompt.documents`. Returns (documents_str, curation_result) so
     callers can inspect what was kept/dropped and why.

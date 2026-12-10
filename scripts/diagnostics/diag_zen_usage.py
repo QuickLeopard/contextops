@@ -1,7 +1,7 @@
 """Diagnose: what does the raw response usage look like for cache hit vs miss?"""
+import json
 import os
 import sys
-import json
 import urllib.request
 
 key = os.environ.get("ZEN_API_KEY", "")

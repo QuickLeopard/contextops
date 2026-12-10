@@ -4,19 +4,18 @@ from __future__ import annotations
 
 import csv
 import statistics
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Iterable
 
 from contextops.models import Prompt
-from contextops.optimizer import reorder, count_tokens
-from contextops_bench.clients import BenchResult, CompletionResponse
-from contextops_bench.stats import bootstrap_ci, effect_size_pct
+from contextops.optimizer import count_tokens, reorder
 from contextops_bench.breakdown import per_prompt_breakdown, render_breakdown_table
+from contextops_bench.clients import BenchResult, CompletionResponse
 from contextops_bench.quality import evaluate_quality_gate, summarize_errors
-
+from contextops_bench.stats import bootstrap_ci, effect_size_pct
 
 # Sections treated as "stable" content (sent in the system message for
 # Anthropic cache_control). Anything not in this set is treated as variable
@@ -61,7 +60,7 @@ def _split_prompt(p: Prompt) -> tuple[str, str, list[str]]:
     stable prefix explicitly. For all other models, the bench falls back to
     sending everything as a single user message.
     """
-    prompt_str, order = _render_prompt(p)
+    _prompt_str, order = _render_prompt(p)
     # Map section name -> content from the underlying Prompt
     section_map: dict[str, str] = {name: content for name, content in p.sections()}
 
@@ -155,7 +154,7 @@ def run_one(
             latency_ms=resp.raw.get("_latency_ms", 0.0),  # optional override
             section_order=section_order,
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — record the error, return a row
         return BenchResult(
             prompt_id=prompt_id,
             model=target.model,

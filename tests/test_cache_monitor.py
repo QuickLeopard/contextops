@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 
-
 from scripts.cache_monitor import (
     ProbeResult,
     evaluate,

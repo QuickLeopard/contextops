@@ -29,7 +29,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Optional
 
 from contextops.logger import Logger
 from contextops.optimizer import DEFAULT_CONFIG, OptimizerConfig
@@ -61,7 +60,7 @@ class CalibrationResult:
     """
 
     config: OptimizerConfig
-    calibration: Optional[ModelCalibration]
+    calibration: ModelCalibration | None
 
     @property
     def calibrated(self) -> bool:
@@ -69,7 +68,7 @@ class CalibrationResult:
 
 
 def observed_hit_rates(
-    logger: Optional[Logger] = None,
+    logger: Logger | None = None,
     *,
     limit: int = 1000,
 ) -> dict[str, ModelCalibration]:
@@ -97,7 +96,7 @@ def observed_hit_rates(
 
 def match_model(
     requested: str, observed: dict[str, ModelCalibration]
-) -> Optional[ModelCalibration]:
+) -> ModelCalibration | None:
     """Find the observed entry for `requested`, tolerating ID variations.
 
     Matching mirrors `contextops.pricing.price_per_million`: exact match
@@ -108,22 +107,21 @@ def match_model(
     if requested in observed:
         return observed[requested]
     norm = _normalize_model(requested)
-    best: Optional[ModelCalibration] = None
+    best: ModelCalibration | None = None
     best_len = -1
     for logged, cal in observed.items():
         key = _normalize_model(logged)
-        if norm == key or norm.startswith(key) and norm[len(key)] in "-:" \
-                or key.startswith(norm) and key[len(norm)] in "-:":
-            if len(key) > best_len:
-                best, best_len = cal, len(key)
+        if (norm == key or norm.startswith(key) and norm[len(key)] in "-:" \
+                or key.startswith(norm) and key[len(norm)] in "-:") and len(key) > best_len:
+            best, best_len = cal, len(key)
     return best
 
 
 def calibrate(
     model: str,
     *,
-    logger: Optional[Logger] = None,
-    db_path: Optional[Path] = None,
+    logger: Logger | None = None,
+    db_path: Path | None = None,
     limit: int = 1000,
     min_calls: int = MIN_CALLS,
     base: OptimizerConfig = DEFAULT_CONFIG,

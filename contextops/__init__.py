@@ -2,15 +2,16 @@
 
 from importlib import metadata as _metadata
 
-from contextops.optimizer import optimize, reorder, count_tokens, estimate_cache_hit
-from contextops.calibrate import calibrate, CalibrationResult
-from contextops.doctor import diagnose, DoctorReport
-from contextops.logger import Logger, CallLog
+from contextops.calibrate import CalibrationResult, calibrate
+from contextops.clients import CallableJudge, EchoJudge, LiteLLMJudge, default_judge
+from contextops.dataset import DatasetItem
+from contextops.dataset import load as load_dataset
+from contextops.doctor import DoctorReport, diagnose
 from contextops.eval import compare, evaluate, evaluate_ab
 from contextops.judge import list_metrics
-from contextops.dataset import DatasetItem, load as load_dataset
-from contextops.models import Prompt, OptimizationResult, HistoryMessage
-from contextops.clients import EchoJudge, CallableJudge, LiteLLMJudge, default_judge
+from contextops.logger import CallLog, Logger
+from contextops.models import HistoryMessage, OptimizationResult, Prompt
+from contextops.optimizer import count_tokens, estimate_cache_hit, optimize, reorder
 
 try:
     # Single source of truth: the version declared in pyproject.toml.
@@ -21,28 +22,28 @@ except _metadata.PackageNotFoundError:
     __version__ = "0.5.1"
 
 __all__ = [
-    "optimize",
-    "reorder",
-    "count_tokens",
-    "estimate_cache_hit",
-    "calibrate",
     "CalibrationResult",
-    "diagnose",
-    "DoctorReport",
-    "Logger",
     "CallLog",
+    "CallableJudge",
+    "DatasetItem",
+    "DoctorReport",
+    "EchoJudge",
+    "HistoryMessage",
+    "LiteLLMJudge",
+    "Logger",
+    "OptimizationResult",
+    "Prompt",
+    "__version__",
+    "calibrate",
     "compare",
+    "count_tokens",
+    "default_judge",
+    "diagnose",
+    "estimate_cache_hit",
     "evaluate",
     "evaluate_ab",
     "list_metrics",
-    "DatasetItem",
     "load_dataset",
-    "Prompt",
-    "OptimizationResult",
-    "HistoryMessage",
-    "EchoJudge",
-    "CallableJudge",
-    "LiteLLMJudge",
-    "default_judge",
-    "__version__",
+    "optimize",
+    "reorder",
 ]

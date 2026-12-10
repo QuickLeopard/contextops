@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import statistics
 from collections import defaultdict
-from typing import Iterable
+from collections.abc import Iterable
 
 
 def aggregate(scores: Iterable[dict]) -> dict[str, dict]:

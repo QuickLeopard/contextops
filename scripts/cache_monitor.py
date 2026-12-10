@@ -32,10 +32,10 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Optional
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATE_PATH = REPO_ROOT / "bench" / "monitor" / "state.json"
@@ -70,8 +70,8 @@ class ProbeResult:
 class Verdict:
     status: str                 # unchanged | changed | degraded
     reasons: list[str] = field(default_factory=list)
-    previous_hit_rate: Optional[float] = None
-    previous_engaged: Optional[bool] = None
+    previous_hit_rate: float | None = None
+    previous_engaged: bool | None = None
 
 
 def probe(caller: Callable[..., tuple[int, int, int]], *, provider: str, model: str) -> ProbeResult:
@@ -101,7 +101,7 @@ def probe(caller: Callable[..., tuple[int, int, int]], *, provider: str, model: 
     )
 
 
-def evaluate(current: ProbeResult, previous: Optional[dict]) -> Verdict:
+def evaluate(current: ProbeResult, previous: dict | None) -> Verdict:
     """Compare the current probe to the stored state."""
     if previous is None:
         if not current.engaged:
@@ -130,8 +130,8 @@ def evaluate(current: ProbeResult, previous: Optional[dict]) -> Verdict:
     if prev_hit is not None and abs(current.hit_rate - float(prev_hit)) > HIT_RATE_TOLERANCE:
         return Verdict(
             status="changed",
-            reasons=[f"hit rate moved {float(prev_hit):.1%} -> {current.hit_rate:.1%} "
-                     f"(tolerance ±{HIT_RATE_TOLERANCE:.0%})"],
+            reasons=[(f"hit rate moved {float(prev_hit):.1%} -> {current.hit_rate:.1%} "
+                     f"(tolerance ±{HIT_RATE_TOLERANCE:.0%})")],
             previous_hit_rate=prev_hit,
             previous_engaged=prev_engaged,
         )
@@ -139,7 +139,7 @@ def evaluate(current: ProbeResult, previous: Optional[dict]) -> Verdict:
                    previous_engaged=prev_engaged)
 
 
-def load_state(path: Path) -> Optional[dict]:
+def load_state(path: Path) -> dict | None:
     if not path.exists():
         return None
     try:
@@ -179,8 +179,8 @@ def render(result: ProbeResult, verdict: Verdict) -> str:
         f"[cache-monitor] {result.provider}/{result.model} @ {result.measured_at}",
         f"  status:   {verdict.status.upper()}",
         f"  engaged:  {result.engaged}",
-        f"  hit rate: {result.hit_rate:.1%} over {result.calls} calls "
-        f"({result.cached_tokens:,} cached / {result.uncached_tokens:,} uncached)",
+        (f"  hit rate: {result.hit_rate:.1%} over {result.calls} calls "
+        f"({result.cached_tokens:,} cached / {result.uncached_tokens:,} uncached)"),
     ]
     if verdict.reasons:
         lines.append(f"  reasons:  {'; '.join(verdict.reasons)}")
@@ -208,7 +208,7 @@ def live_caller(provider: str, model: str) -> Callable[..., tuple[int, int, int]
     return call
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--provider", default="direct_zen")
     parser.add_argument("--model", default="claude-haiku-4-5")

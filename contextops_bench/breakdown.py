@@ -17,7 +17,6 @@ from pathlib import Path
 
 from contextops_bench.clients import BenchResult
 
-
 # Stable column order. Any downstream tooling that consumes the breakdown CSV
 # should rely on this constant — do NOT reorder without checking consumers.
 COLUMNS: tuple[str, ...] = (

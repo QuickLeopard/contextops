@@ -1,6 +1,5 @@
 import hashlib
 
-
 from contextops.access import (
     Principal,
     RoleBasedPolicyEngine,

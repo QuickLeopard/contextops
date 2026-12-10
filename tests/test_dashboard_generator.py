@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-
 from scripts.generate_dashboard import (
     _build_datasets,
     _load_curator_runs,

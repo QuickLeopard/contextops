@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from contextops.clients import default_judge
 from contextops.curator import DocumentChunk, context_precision
@@ -18,7 +18,7 @@ from contextops.optimizer import optimize, reorder
 from contextops.report import a_b_compare, aggregate, render_table
 
 
-def compare(baseline: Prompt, optimized: Optional[Prompt] = None) -> dict:
+def compare(baseline: Prompt, optimized: Prompt | None = None) -> dict:
     """v0.1 structural comparison. Kept for backwards compatibility."""
     baseline_result = optimize(baseline)
     if optimized is None:
@@ -68,15 +68,15 @@ def evaluate(
     *,
     run_fn: Callable[[str], str],
     dataset: list[DatasetItem],
-    metrics: Optional[list[str]] = None,
-    judge: Optional[JudgeClient] = None,
+    metrics: list[str] | None = None,
+    judge: JudgeClient | None = None,
     judge_model: str = "gpt-4o-mini",
-    on_progress: Optional[Callable[[int, int, str], None]] = None,
-    on_render: Optional[Callable[[Prompt, DatasetItem], str]] = None,
+    on_progress: Callable[[int, int, str], None] | None = None,
+    on_render: Callable[[Prompt, DatasetItem], str] | None = None,
     progress_offset: int = 0,
-    progress_total: Optional[int] = None,
+    progress_total: int | None = None,
     max_workers: int = 1,
-    curated_chunks: Optional[list[list[DocumentChunk]]] = None,
+    curated_chunks: list[list[DocumentChunk]] | None = None,
 ) -> dict:
     """Score a single prompt's responses on a dataset.
 
@@ -189,14 +189,14 @@ def evaluate_ab(
     *,
     run_fn: Callable[[str], str],
     dataset: list[DatasetItem],
-    metrics: Optional[list[str]] = None,
-    judge: Optional[JudgeClient] = None,
+    metrics: list[str] | None = None,
+    judge: JudgeClient | None = None,
     judge_model: str = "gpt-4o-mini",
-    on_progress: Optional[Callable[[int, int, str], None]] = None,
-    on_render: Optional[Callable[[Prompt, DatasetItem], str]] = None,
+    on_progress: Callable[[int, int, str], None] | None = None,
+    on_render: Callable[[Prompt, DatasetItem], str] | None = None,
     max_workers: int = 1,
-    curated_chunks_baseline: Optional[list[list[DocumentChunk]]] = None,
-    curated_chunks_optimized: Optional[list[list[DocumentChunk]]] = None,
+    curated_chunks_baseline: list[list[DocumentChunk]] | None = None,
+    curated_chunks_optimized: list[list[DocumentChunk]] | None = None,
 ) -> dict:
     """Run two prompts over the same dataset, judge both, return A/B report.
 

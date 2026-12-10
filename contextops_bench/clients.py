@@ -7,14 +7,13 @@ Ollama/LM Studio/vLLM speak OpenAI-compatible HTTP — we just change
 
 from __future__ import annotations
 
+import json as jsonlib
 import os
 import time
-from dataclasses import dataclass, field
-
-import urllib.request
 import urllib.error
-import json as jsonlib
-
+import urllib.request
+from dataclasses import dataclass, field
+from typing import ClassVar
 
 # Models on OpenRouter that honor Anthropic-style explicit prompt cache_control.
 # For these, the bench sends the stable prefix in a `system` field with
@@ -105,7 +104,7 @@ class OllamaClient(BaseHTTPClient):
         try:
             data = self._get("/models")
             return [m["id"] for m in data.get("data", [])]
-        except Exception:
+        except Exception:  # noqa: BLE001 — best-effort model listing
             return []
 
     def complete(self, *, model: str, messages: list[dict],
@@ -182,7 +181,7 @@ class TGIClient(BaseHTTPClient):
             data = self._get("/info")
             model_id = data.get("model_id")
             return [model_id] if model_id else ["tgi-model"]
-        except Exception:
+        except Exception:  # noqa: BLE001 — best-effort model listing
             return ["tgi-model"]
 
     @staticmethod
@@ -262,14 +261,14 @@ class AnthropicDirectClient(BaseHTTPClient):
     supports_split_messages: bool = True  # Uses Anthropic's native system field
 
     # Map our short names to Anthropic's dated model IDs
-    MODEL_MAP = {
+    MODEL_MAP: ClassVar[dict] = {
         "anthropic/claude-haiku-4.5": "claude-haiku-4-5",
         "anthropic/claude-3-haiku": "claude-3-haiku-20240307",
         "anthropic/claude-sonnet-4.6": "claude-sonnet-4-6",
         "anthropic/claude-opus-4.6": "claude-opus-4-6",
     }
 
-    PRICING = {
+    PRICING: ClassVar[dict] = {
         # $/M tokens (input, output). Update from anthropic.com/pricing.
         "claude-haiku-4-5": (1.00, 5.00),
         "claude-3-haiku-20240307": (0.25, 1.25),
@@ -403,7 +402,7 @@ class ZenDirectClient(BaseHTTPClient):
     PROVIDER = "direct_zen"
     supports_split_messages: bool = True  # Uses Anthropic's native system field
 
-    MODEL_MAP = {
+    MODEL_MAP: ClassVar[dict] = {
         # Zen's Anthropic model names use dashes, not dots
         "claude-haiku-4-5": "claude-haiku-4-5",
         "claude-sonnet-4-6": "claude-sonnet-4-6",
@@ -411,7 +410,7 @@ class ZenDirectClient(BaseHTTPClient):
         "claude-opus-4-6": "claude-opus-4-6",
     }
 
-    PRICING = {
+    PRICING: ClassVar[dict] = {
         # Same as direct Anthropic — Zen is pass-through at cost
         "claude-haiku-4-5": (1.00, 5.00),
         "claude-sonnet-4-6": (3.00, 15.00),
@@ -560,7 +559,7 @@ class OpenAIDirectClient(BaseHTTPClient):
     PROVIDER = "direct_openai"
     supports_split_messages: bool = False  # OpenAI uses single messages[] payload
 
-    MODEL_MAP = {
+    MODEL_MAP: ClassVar[dict] = {
         "openai/gpt-4o-mini": "gpt-4o-mini",
         "openai/gpt-4o": "gpt-4o",
         "openai/gpt-4.1-mini": "gpt-4.1-mini",
@@ -568,7 +567,7 @@ class OpenAIDirectClient(BaseHTTPClient):
         "openai/o4-mini": "o4-mini",
     }
 
-    PRICING = {
+    PRICING: ClassVar[dict] = {
         # $/M tokens (input, output). Cache reads are 50% of input (OpenAI's discount).
         # Source: openai.com/pricing — verify quarterly.
         "gpt-4o-mini": (0.15, 0.60),
@@ -686,13 +685,13 @@ class GoogleDirectClient(BaseHTTPClient):
     PROVIDER = "direct_google"
     supports_split_messages: bool = True  # Maps system= → systemInstruction
 
-    MODEL_MAP = {
+    MODEL_MAP: ClassVar[dict] = {
         "google/gemini-2.5-flash": "gemini-2.5-flash",
         "google/gemini-2.5-flash-lite": "gemini-2.5-flash-lite",
         "google/gemini-2.5-pro": "gemini-2.5-pro",
     }
 
-    PRICING = {
+    PRICING: ClassVar[dict] = {
         # $/M tokens (input, output). Cache reads are 10% of input on paid tier.
         # Source: ai.google.dev/pricing — verify quarterly.
         "gemini-2.5-flash": (0.30, 2.50),
@@ -804,7 +803,7 @@ class OpenRouterClient(BaseHTTPClient):
     PROVIDER = "openrouter"
     supports_split_messages: bool = True  # Anthropic models get explicit cache_control
 
-    PRICING = {
+    PRICING: ClassVar[dict] = {
         # Rough $/M tokens (input, output). Update quarterly from openrouter.ai/models.
         "openai/gpt-4o-mini": (0.15, 0.60),
         "openai/gpt-4o": (2.50, 10.00),
@@ -824,7 +823,7 @@ class OpenRouterClient(BaseHTTPClient):
     # Cache pricing per model (cache_read, cache_write) as multipliers of input price.
     # Anthropic: 0.10 read, 1.25 write (write costs MORE than input).
     # Gemini:    0.10 read, 0.28 write (write costs LESS than input — opposite).
-    CACHE_MULTIPLIERS = {
+    CACHE_MULTIPLIERS: ClassVar[dict] = {
         "anthropic/claude-haiku-4.5": (0.10, 1.25),
         "anthropic/claude-3-haiku": (0.10, 1.25),
         "anthropic/claude-sonnet-4.6": (0.10, 1.25),

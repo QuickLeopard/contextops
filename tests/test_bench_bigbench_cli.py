@@ -5,8 +5,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -25,6 +23,7 @@ def test_bigbench_cli_echo_n2(tmp_path):
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
+    check=False,
     )
     assert result.returncode == 0, result.stderr
 

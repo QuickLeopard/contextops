@@ -6,9 +6,9 @@ block + any cache-related fields from each response. Tells us:
 - What the field is called (cached_tokens? cache_read_input_tokens? prompt_tokens_details.cached_tokens?)
 - Whether the cache is actually hitting (compare call 1 vs call 2 vs call 3)
 """
+import json
 import os
 import sys
-import json
 import urllib.request
 
 key = os.environ.get("OPENROUTER_API_KEY")

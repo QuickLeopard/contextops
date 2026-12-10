@@ -10,7 +10,7 @@ The Protocol lives in judge.py.
 from __future__ import annotations
 
 import time
-from typing import Callable
+from collections.abc import Callable
 
 from contextops.judge import JudgeClient
 
@@ -79,7 +79,7 @@ class LiteLLMJudge:
 def default_judge() -> JudgeClient:
     """Pick the best available judge. Falls back to EchoJudge."""
     try:
-        import litellm  # noqa: F401
+        import litellm  # noqa: F401 — availability probe
 
         return LiteLLMJudge()
     except ImportError:

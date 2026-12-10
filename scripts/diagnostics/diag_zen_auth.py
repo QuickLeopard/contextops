@@ -1,7 +1,7 @@
 """Diagnose: try the Anthropic-native auth style (x-api-key + anthropic-version)."""
+import json
 import os
 import sys
-import json
 import urllib.request
 
 key = os.environ.get("ZEN_API_KEY", "")
@@ -48,6 +48,6 @@ for name, headers_extras in combos:
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")[:200]
         print(f"  HTTP {e.code}: {body}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — diagnostics must report, not crash
         print(f"  ERROR: {type(e).__name__}: {e}")
     print()

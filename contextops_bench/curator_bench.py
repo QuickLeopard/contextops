@@ -22,7 +22,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from contextops.curator import (
     CurationResult,
@@ -105,7 +105,7 @@ NOISE_CHUNKS: list[str] = [
 
 _LONG_PARAGRAPH_FACTS: list[tuple[str, str, str]] = [
     ("What causes ocean tides?", "the gravitational pull of the moon and sun",
-     "Ocean tides are caused primarily by the gravitational pull of the moon, with a "
+     ("Ocean tides are caused primarily by the gravitational pull of the moon, with a "
      "secondary contribution from the sun. As the moon orbits Earth, its gravity pulls "
      "on the water directly beneath it, creating a bulge. A second bulge forms on the "
      "opposite side of the planet because the moon's pull is weaker there than at "
@@ -117,9 +117,9 @@ _LONG_PARAGRAPH_FACTS: list[tuple[str, str, str]] = [
      "produces unusually high 'spring tides'; when the sun and moon pull at right angles "
      "during quarter moons, the result is smaller 'neap tides'. Local coastline shape, "
      "ocean floor depth, and prevailing weather can further amplify or dampen the "
-     "predicted tidal range at any given port."),
+     "predicted tidal range at any given port.")),
     ("How does photosynthesis work?", "plants convert light energy into chemical energy",
-     "Photosynthesis is the process by which green plants, algae, and some bacteria "
+     ("Photosynthesis is the process by which green plants, algae, and some bacteria "
      "convert light energy into chemical energy stored in glucose. It occurs mainly in "
      "the chloroplasts of plant cells, using a pigment called chlorophyll that absorbs "
      "light most efficiently in the blue and red wavelengths while reflecting green, "
@@ -131,10 +131,10 @@ _LONG_PARAGRAPH_FACTS: list[tuple[str, str, str]] = [
      "chemical equation is six molecules of carbon dioxide plus six molecules of water, "
      "in the presence of light energy, yielding one molecule of glucose and six "
      "molecules of oxygen. This oxygen is released as a byproduct and is the primary "
-     "source of atmospheric oxygen that most life on Earth depends on for respiration."),
+     "source of atmospheric oxygen that most life on Earth depends on for respiration.")),
 ]
 _LONG_PARAGRAPH_NOISE: list[str] = [
-    "The city council spent the entirety of Tuesday's session debating a proposed "
+    ("The city council spent the entirety of Tuesday's session debating a proposed "
     "zoning change for the old warehouse district near the river. Several residents "
     "spoke in favor of converting the space into mixed-use housing, citing the "
     "shortage of affordable units downtown, while a handful of small business owners "
@@ -144,8 +144,8 @@ _LONG_PARAGRAPH_NOISE: list[str] = [
     "traffic and infrastructure impact study, expected to take at least three months. "
     "In the meantime, the council approved a temporary moratorium on new demolition "
     "permits in the affected blocks so that no further changes to the district's "
-    "character can happen before the study is complete and public comment reopens.",
-    "This year's regional chess championship drew a record number of entrants, with "
+    "character can happen before the study is complete and public comment reopens."),
+    ("This year's regional chess championship drew a record number of entrants, with "
     "over four hundred players competing across the open, junior, and senior "
     "divisions over the course of a grueling nine-round weekend tournament. The "
     "eventual open-division winner, a nineteen-year-old university student, remained "
@@ -154,7 +154,7 @@ _LONG_PARAGRAPH_NOISE: list[str] = [
     "digital pairing system for keeping the event running smoothly despite the larger "
     "field, and several parents in the junior section praised the newly added "
     "beginner-friendly side events, which let younger and less experienced players "
-    "get tournament experience without facing elimination pressure in the main draw.",
+    "get tournament experience without facing elimination pressure in the main draw."),
 ]
 
 _CODE_FACTS: list[tuple[str, str, str]] = [
@@ -292,7 +292,7 @@ def generate_curation_dataset(
     dup_rate: float = 0.15,
     seed: int = 42,
     style: str = "qa_short",
-    embedder: Optional["Embedder"] = None,
+    embedder: Embedder | None = None,
 ) -> list[CurationBenchItem]:
     """Deterministic synthetic dataset for benching the curator.
 
@@ -362,7 +362,7 @@ def generate_curation_dataset(
     return items
 
 
-def _assign_embedded_similarity(embedder: "Embedder", query: str, chunks: list[DocumentChunk]) -> None:
+def _assign_embedded_similarity(embedder: Embedder, query: str, chunks: list[DocumentChunk]) -> None:
     """Overwrite each chunk's `.similarity` in place with real cosine
     similarity to `query`, computed via `embedder`. One `embed()` call for
     the whole batch (query + all chunk texts) so embedder implementations
@@ -397,7 +397,7 @@ def load_curation_dataset(path: str) -> list[CurationBenchItem]:
     """
     raw_items = jsonlib.loads(Path(path).read_text())
     if not isinstance(raw_items, list):
-        raise ValueError(f"{path}: expected a JSON list of dataset items, got {type(raw_items).__name__}")
+        raise TypeError(f"{path}: expected a JSON list of dataset items, got {type(raw_items).__name__}")
 
     items: list[CurationBenchItem] = []
     for i, raw in enumerate(raw_items):
@@ -433,7 +433,7 @@ def _complete_text(
     fail after the same small number of attempts; the per-item guard in
     `run_curator_bench` records and skips them.
     """
-    last_exc: Optional[Exception] = None
+    last_exc: Exception | None = None
     for attempt in range(retries + 1):
         try:
             resp = client.complete(
@@ -449,7 +449,7 @@ def _complete_text(
                 "cost_usd": resp.cost_usd,
                 "latency_ms": raw.get("_latency_ms", 0.0),
             }
-        except Exception as exc:  # noqa: BLE001 — deliberate broad retry
+        except Exception as exc:  # noqa: BLE001 — record and skip the item  # noqa: BLE001 — deliberate broad retry
             last_exc = exc
             if attempt < retries:
                 time.sleep(backoff_s * (attempt + 1))
@@ -484,7 +484,7 @@ class _ClientAsJudge:
         if getattr(self._client, "supports_split_messages", False) and messages and messages[0]["role"] == "system":
             kwargs["system"] = messages[0]["content"]
             messages = messages[1:]
-        last_exc: Optional[Exception] = None
+        last_exc: Exception | None = None
         for attempt in range(2):  # one retry — same transient-error policy as _complete_text
             try:
                 resp = self._client.complete(

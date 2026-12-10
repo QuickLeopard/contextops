@@ -7,9 +7,9 @@ Mirrors what the bench does for the OPTIMIZED arm:
 Sends 3 sequential requests with the same system content and different
 user content, prints the full usage block each time.
 """
+import json
 import os
 import sys
-import json
 import urllib.request
 
 key = os.environ.get("OPENROUTER_API_KEY")

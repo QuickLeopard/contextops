@@ -1,7 +1,7 @@
 """Diagnose: capture the FULL Zen error body to see why 403 is happening."""
+import json
 import os
 import sys
-import json
 import urllib.request
 
 key = os.environ.get("ZEN_API_KEY") or os.environ.get("OPENCODE_API_KEY") or os.environ.get("OPENCODE_ZEN_API_KEY", "")
@@ -44,6 +44,6 @@ for auth_style in ("bearer", "x-api-key"):
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")
         print(f"  HTTP {e.code}: {body[:500]}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — diagnostics must report, not crash
         print(f"  ERROR: {type(e).__name__}: {e}")
     print()

@@ -78,7 +78,7 @@ def test_messages_to_prompt_serializes_tools():
 
 def test_prompt_to_messages_preserves_system_first():
     prompt = Prompt(system="Sys", query="Q", model="gpt-4o")
-    messages, kwargs = _prompt_to_messages(prompt, {})
+    messages, _kwargs = _prompt_to_messages(prompt, {})
     assert messages[0] == {"role": "system", "content": "Sys"}
     assert messages[-1] == {"role": "user", "content": "Q"}
 

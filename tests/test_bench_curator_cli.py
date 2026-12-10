@@ -15,13 +15,13 @@ from pathlib import Path
 import pytest
 
 from contextops.clients import EchoJudge, LiteLLMJudge
-from contextops_bench.curator_bench import _ClientAsJudge, CurationBenchItem
 from contextops_bench.__main__ import (
+    _SYNTHETIC_ONLY_DEFAULTS,
     _check_dataset_mutual_exclusivity,
     _load_or_generate_curator_dataset,
     _select_curator_judge,
-    _SYNTHETIC_ONLY_DEFAULTS,
 )
+from contextops_bench.curator_bench import CurationBenchItem, _ClientAsJudge
 
 requires_litellm = pytest.mark.skipif(
     __import__("importlib.util", fromlist=["util"]).find_spec("litellm") is None,

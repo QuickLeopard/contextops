@@ -20,7 +20,6 @@ overspend against a target hit rate (default: the optimizer's calibrated
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 from contextops.calibrate import MIN_CALLS, ModelCalibration, observed_hit_rates
 from contextops.logger import Logger
@@ -168,10 +167,10 @@ def _model_findings(
 
 
 def diagnose(
-    logger: Optional[Logger] = None,
+    logger: Logger | None = None,
     *,
     limit: int = 1000,
-    target_hit_rate: Optional[float] = None,
+    target_hit_rate: float | None = None,
 ) -> DoctorReport:
     """Analyze the local call log and return ordered findings + totals.
 

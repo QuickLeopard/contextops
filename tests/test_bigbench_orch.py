@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import csv
 
-
 from contextops_bench.bigbench import (
     BigBenchRow,
     render_bigbench_summary,

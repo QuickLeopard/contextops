@@ -41,7 +41,6 @@ import json
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from contextops.curator import CuratorConfig, curate
 from contextops_bench.curator_bench import CurationBenchItem
@@ -79,7 +78,7 @@ def fetch_hotpotqa_rows(
     return rows[:n]
 
 
-def hotpotqa_row_to_item(row: dict, *, embedder: Optional[Embedder] = None) -> dict:
+def hotpotqa_row_to_item(row: dict, *, embedder: Embedder | None = None) -> dict:
     """Convert one raw HotpotQA distractor row to the curation-dataset schema.
 
     One chunk per context paragraph (sentences joined). Gold paragraphs —
@@ -153,9 +152,9 @@ class GoldRecallResult:
 
 def gold_chunk_recall(
     items: list[CurationBenchItem],
-    config: Optional[CuratorConfig] = None,
+    config: CuratorConfig | None = None,
     *,
-    now: Optional[float] = None,
+    now: float | None = None,
 ) -> GoldRecallResult:
     """Score `curate()` against `metadata.is_supporting` ground truth.
 

@@ -38,6 +38,7 @@ def run_python_tests(
             timeout=timeout_s,
             capture_output=True,
             text=True,
+        check=False,
         )
         passed = proc.returncode == 0
         stderr = proc.stderr or ""
@@ -60,7 +61,7 @@ def run_python_tests(
             timed_out=True,
             exception="timeout",
         )
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — record the error, return a result
         return ExecutionResult(
             passed=False,
             stdout="",

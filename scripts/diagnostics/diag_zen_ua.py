@@ -1,7 +1,7 @@
 """Diagnose: try different User-Agent headers to bypass Cloudflare 1010."""
+import json
 import os
 import sys
-import json
 import urllib.request
 
 key = os.environ.get("ZEN_API_KEY", "")
@@ -48,6 +48,6 @@ for name, ua in user_agents:
     except urllib.error.HTTPError as e:
         body = e.read().decode(errors="replace")[:200]
         print(f"  HTTP {e.code}: {body}")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — diagnostics must report, not crash
         print(f"  ERROR: {type(e).__name__}: {e}")
     print()

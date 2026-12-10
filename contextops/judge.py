@@ -10,7 +10,7 @@ import json
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Optional, Protocol
+from typing import Protocol
 
 
 class JudgeClient(Protocol):
@@ -119,7 +119,7 @@ def list_metrics() -> list[str]:
     return list(_METRICS.keys())
 
 
-def _extract_json(text: str) -> Optional[dict]:
+def _extract_json(text: str) -> dict | None:
     """Robust JSON extraction. Handles ```json fences and trailing prose."""
     # Try direct parse first.
     try:
@@ -200,9 +200,9 @@ def score_many(
     metrics: list[str],
     judge: JudgeClient,
     model: str = "gpt-4o-mini",
-    contexts: Optional[list[str]] = None,
-    queries: Optional[list[str]] = None,
-    expecteds: Optional[list[str]] = None,
+    contexts: list[str] | None = None,
+    queries: list[str] | None = None,
+    expecteds: list[str] | None = None,
     on_progress=None,
     max_workers: int = 1,
 ) -> list[dict]:
@@ -241,14 +241,12 @@ def score_many(
         result["index"] = i
         return result
 
-    out: list[Optional[dict]] = [None] * total_units
+    out: list[dict | None] = [None] * total_units
 
     if max_workers <= 1 or total_units <= 1:
-        completed = 0
         for pos, (i, j) in enumerate(units):
             out[pos] = _run_unit(i, j)
-            completed += 1
-            on_progress(completed, total_units, metrics[j])
+            on_progress(pos + 1, total_units, metrics[j])
     else:
         lock = threading.Lock()
         completed = 0

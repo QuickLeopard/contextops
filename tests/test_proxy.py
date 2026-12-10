@@ -12,6 +12,7 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -54,7 +55,7 @@ class TestReorderMessages:
         assert [m["role"] for m in rest] == ["user"]
 
     def test_list_system_blocks(self):
-        rest, system = reorder_messages(
+        _rest, system = reorder_messages(
             [{"role": "user", "content": "q"}],
             [{"type": "text", "text": "part one"}, {"type": "text", "text": "part two"}],
         )
@@ -73,7 +74,7 @@ class _StubUpstream(BaseHTTPRequestHandler):
     `stream: true`) to exercise the proxy's relay-and-log path.
     """
 
-    last_payload: dict = {}
+    last_payload: ClassVar[dict] = {}
 
     def log_message(self, *a):
         pass

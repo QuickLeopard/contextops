@@ -2,8 +2,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
-
 from md2html import render_markdown
 
 
@@ -33,7 +31,7 @@ def test_text_escaping():
 
 
 def test_fenced_code_block_escaped_not_formatted():
-    out = render_markmarkdown = render_markdown("```\nif a < b && c:\n    **x**\n```")
+    out = render_markdown("```\nif a < b && c:\n    **x**\n```")
     assert out == "<pre><code>if a &lt; b &amp;&amp; c:\n    **x**</code></pre>"
 
 
@@ -63,6 +61,7 @@ def test_cli_end_to_end(tmp_path):
         [sys.executable, str(Path(__file__).resolve().parent.parent / "md2html.py"),
          str(src), "-o", str(out)],
         capture_output=True, text=True,
+    check=False,
     )
     assert proc.returncode == 0, proc.stderr
     html = out.read_text()
@@ -74,5 +73,6 @@ def test_cli_bad_args_exit_2(tmp_path):
     proc = subprocess.run(
         [sys.executable, str(Path(__file__).resolve().parent.parent / "md2html.py")],
         capture_output=True, text=True,
+    check=False,
     )
     assert proc.returncode == 2

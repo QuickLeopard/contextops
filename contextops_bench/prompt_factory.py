@@ -12,9 +12,9 @@ The goal is to exercise every code path in ContextOps:
 from __future__ import annotations
 
 import random
-from typing import Iterator
+from collections.abc import Iterator
 
-from contextops.models import Prompt, HistoryMessage
+from contextops.models import HistoryMessage, Prompt
 
 MODELS = [
     "gpt-4o",

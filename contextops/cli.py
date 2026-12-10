@@ -24,15 +24,20 @@ from contextops import __version__
 from contextops.access import Principal, TaggedContent, apply_access_policy
 from contextops.calibrate import (
     MIN_CALLS,
-    calibrate as calibrate_model,
     match_model,
     observed_hit_rates,
 )
+from contextops.calibrate import (
+    calibrate as calibrate_model,
+)
 from contextops.clients import EchoJudge, LiteLLMJudge
-from contextops.curator import CuratorConfig, DocumentChunk, curate as run_curate
-from contextops.dataset import DatasetItem, load as load_dataset
+from contextops.curator import CuratorConfig, DocumentChunk
+from contextops.curator import curate as run_curate
+from contextops.dataset import DatasetItem
+from contextops.dataset import load as load_dataset
 from contextops.doctor import diagnose as run_diagnose
-from contextops.eval import compare as compare_prompts, evaluate_ab
+from contextops.eval import compare as compare_prompts
+from contextops.eval import evaluate_ab
 from contextops.judge import list_metrics
 from contextops.logger import DEFAULT_DB_PATH, Logger
 from contextops.models import Prompt
@@ -113,7 +118,7 @@ def optimize(
         tags = json.loads(access_tags)
         principal = Principal(
             id=principal_id,
-            roles=set(r.strip() for part in principal_roles for r in part.split(",") if r.strip()),
+            roles={r.strip() for part in principal_roles for r in part.split(",") if r.strip()},
         )
         contents = _tagged_from_prompt(p, tags)
         redaction = apply_access_policy(contents, principal)

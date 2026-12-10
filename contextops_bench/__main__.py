@@ -19,7 +19,6 @@ from typing import Any
 
 from contextops.curator import CuratorConfig
 from contextops.judge import JudgeClient
-from contextops_bench.clients import get_client
 from contextops_bench.bigbench import (
     render_bigbench_summary,
     run_bigbench_batch,
@@ -27,21 +26,21 @@ from contextops_bench.bigbench import (
     summarize_bigbench,
 )
 from contextops_bench.bigbench_datasets import load_humaneval_fixture
+from contextops_bench.breakdown import save_breakdown_csv
+from contextops_bench.clients import get_client
 from contextops_bench.curator_bench import (
     _ClientAsJudge,
     generate_curation_dataset,
     render_curator_summary,
     run_curator_bench,
 )
-from contextops_bench.prompt_factory import generate_many, EDGE_CASES, AGENT_PRESETS
+from contextops_bench.prompt_factory import AGENT_PRESETS, EDGE_CASES, generate_many
 from contextops_bench.runner import (
     render_summary,
     run_batch,
     save_csv,
     summarize,
 )
-from contextops_bench.breakdown import save_breakdown_csv
-
 
 # Providers that actually charge for prompt cache. On these, the cache key
 # MUST be stable across calls or every request becomes a cold cache_write.
@@ -202,7 +201,7 @@ def _execute(args, *, label: str, n: int, include_edge_cases: bool = False) -> i
         # Take the second half_edge edge cases and append them to generated.
         prompts = list(EDGE_CASES[:half_edge]) + generated + list(EDGE_CASES[half_edge:])
         # Edge case prompt_ids: 0..half_edge-1 and n+half_edge..n+len(EDGE_CASES)-1
-        edge_ids = list(range(0, half_edge)) + list(range(n + half_edge, n + len(EDGE_CASES)))
+        edge_ids = list(range(half_edge)) + list(range(n + half_edge, n + len(EDGE_CASES)))
     else:
         prompts = generated
 

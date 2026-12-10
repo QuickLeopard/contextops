@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field
-from typing import Any, Dict, Protocol
+from typing import Any, Protocol
 
 from contextops.models import HistoryMessage, Prompt
 
@@ -96,7 +96,7 @@ def _hash(text: str) -> str:
 def _build_prompt(sections: dict[str, list[str]]) -> Prompt:
     """Reconstruct a Prompt from filtered section content."""
 
-    kwargs: Dict[str, Any] = {}
+    kwargs: dict[str, Any] = {}
     for section_name, contents in sections.items():
         if section_name == "history":
             kwargs["history"] = [HistoryMessage(role="user", content=c) for c in contents]

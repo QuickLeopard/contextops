@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
-
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -20,7 +19,7 @@ class HistoryMessage(BaseModel):
     content: str = ""
 
     @classmethod
-    def coerce(cls, item: Any) -> "HistoryMessage":
+    def coerce(cls, item: Any) -> HistoryMessage:
         if isinstance(item, HistoryMessage):
             return item
         if isinstance(item, dict):
@@ -53,7 +52,7 @@ class Prompt(BaseModel):
     goal: Literal["cache_friendly", "balanced", "quality"] = "cache_friendly"
 
     @classmethod
-    def from_chunks(cls, chunks: list[Any], config: Any = None, **fields: Any) -> "Prompt":
+    def from_chunks(cls, chunks: list[Any], config: Any = None, **fields: Any) -> Prompt:
         """Build a Prompt whose `documents` section is the curated join of
         `chunks` (a list of `contextops.curator.DocumentChunk`). Runs
         `contextops.curator.curate()` under the hood — see that module for
@@ -118,7 +117,7 @@ class CallLog(BaseModel):
     completion_tokens: int
     cached_tokens: int = 0
     cost_usd: float = 0.0
-    latency_ms: Optional[float] = None
+    latency_ms: float | None = None
     prompt_hash: str = ""
     section_order: list[str] = Field(default_factory=list)
     metadata: dict[str, Any] = Field(default_factory=dict)

@@ -4,7 +4,7 @@ Run from the project root:
     python examples/01_basic_optimize.py
 """
 
-from contextops import optimize, count_tokens
+from contextops import count_tokens, optimize
 from contextops.models import Prompt
 
 

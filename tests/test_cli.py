@@ -5,10 +5,10 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
+import contextops.logger as logger_module
 from contextops.access import AccessDecision
 from contextops.cli import main
 from contextops.logger import Logger
-import contextops.logger as logger_module
 
 
 def _patch_db(tmp: str):

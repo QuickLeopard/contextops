@@ -273,8 +273,8 @@ def test_google_direct_resolves_models():
 
 def test_google_direct_cache_read_discount():
     """Gemini cached tokens cost 10% of input — verify the cost formula."""
-    from contextops_bench.clients import GoogleDirectClient
     import contextops_bench.clients as c_mod
+    from contextops_bench.clients import GoogleDirectClient
 
     def fake_urlopen(req, timeout):
         class FakeResp:
@@ -344,7 +344,7 @@ def test_run_batch_cache_warm_mode():
     baseline = [r for r in results if not r.use_optimized]
     assert len(optimized) == 10
     assert len(baseline) == 10
-    assert sorted(set(r.prompt_id for r in results)) == list(range(10))
+    assert sorted({r.prompt_id for r in results}) == list(range(10))
 
 
 def test_save_csv_roundtrip(tmp_path):
@@ -540,7 +540,7 @@ def test_resolve_preset_fixed_system_overrides_auto_default():
         preset_agent=None,
         fixed_system="my custom system prompt",
     )
-    fs, ft, fr, label, warning = _resolve_preset_args(args)
+    fs, _ft, _fr, label, warning = _resolve_preset_args(args)
     assert fs == "my custom system prompt"
     assert label == "no-preset"
     assert warning is None
@@ -556,7 +556,7 @@ def test_resolve_preset_echo_subcommand_with_realistic_override():
     from contextops_bench.prompt_factory import AGENT_PRESETS
 
     args = _make_args(provider="echo", preset_agent="realistic")
-    fs, ft, fr, label, warning = _resolve_preset_args(args)
+    fs, _ft, fr, label, warning = _resolve_preset_args(args)
     realistic = AGENT_PRESETS["realistic"]
     assert fs == realistic["system"]
     assert fr == realistic["role"]

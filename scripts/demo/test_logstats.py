@@ -40,6 +40,7 @@ def test_cli_json_output(tmp_path):
         [sys.executable, str(Path(__file__).resolve().parent.parent / "logstats.py"),
          str(src), "-o", str(out), "--format", "json"],
         capture_output=True, text=True,
+    check=False,
     )
     assert proc.returncode == 0, proc.stderr
     data = json.loads(out.read_text())
@@ -50,5 +51,6 @@ def test_cli_bad_args_exit_2():
     proc = subprocess.run(
         [sys.executable, str(Path(__file__).resolve().parent.parent / "logstats.py")],
         capture_output=True, text=True,
+    check=False,
     )
     assert proc.returncode == 2

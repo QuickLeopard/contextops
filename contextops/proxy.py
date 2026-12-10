@@ -41,7 +41,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from contextops.logger import CallLog, Logger
 from contextops.pricing import price_per_million
@@ -187,7 +187,7 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
 
     # -- routes -----------------------------------------------------------
 
-    def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
+    def do_GET(self) -> None:
         if self.path.split("?")[0].rstrip("/") in ("/healthz", "/health"):
             self._send_json(200, {
                 "ok": True,
@@ -202,7 +202,7 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(404, {"error": "not found"})
 
-    def do_POST(self) -> None:  # noqa: N802 (stdlib naming)
+    def do_POST(self) -> None:
         path = self.path.split("?")[0].rstrip("/")
         if path == "/v1/messages":
             self._handle_messages()
@@ -267,8 +267,8 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
         self._log_call(payload, raw, latency_ms)
         self._send_json(200, raw)
 
-    def _relay_sse(self, upstream: Any, payload: Optional[dict] = None,
-                   t0: Optional[float] = None) -> None:
+    def _relay_sse(self, upstream: Any, payload: dict | None = None,
+                   t0: float | None = None) -> None:
         """Stream SSE chunks through untouched; log usage at stream end."""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -442,7 +442,7 @@ class AnthropicProxyHandler(BaseHTTPRequestHandler):
 
 
 def make_server(*, upstream: str, model: str, port: int = DEFAULT_PORT,
-                host: str = "127.0.0.1", logger: Optional[Logger] = None) -> ThreadingHTTPServer:
+                host: str = "127.0.0.1", logger: Logger | None = None) -> ThreadingHTTPServer:
     """Build (but don't start) the proxy server. Raises ValueError if the
     upstream API key env var is missing."""
     state = ProxyState(upstream=upstream, model=model, logger=logger or Logger())
@@ -451,7 +451,7 @@ def make_server(*, upstream: str, model: str, port: int = DEFAULT_PORT,
 
 
 def serve(*, upstream: str, model: str, port: int = DEFAULT_PORT,
-          host: str = "127.0.0.1", db_path: Optional[Path] = None) -> None:
+          host: str = "127.0.0.1", db_path: Path | None = None) -> None:
     server = make_server(upstream=upstream, model=model, port=port, host=host,
                          logger=Logger(db_path))
     print(f"[proxy] listening on http://{host}:{port} -> {UPSTREAMS[upstream][0]} (model={model})")

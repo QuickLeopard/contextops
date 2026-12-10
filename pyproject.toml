@@ -36,7 +36,7 @@ Source = "https://github.com/QuickLeopard/contextops"
 "Bug Tracker" = "https://github.com/QuickLeopard/contextops/issues"
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "ruff>=0.4", "mypy>=1.10", "hypothesis>=6.100", "openai>=1.30"]
+dev = ["pytest>=8.0", "ruff>=0.17,<0.18", "mypy>=1.10", "hypothesis>=6.100", "openai>=1.30"]
 integrations = ["litellm>=1.40"]
 bench = []
 all = ["litellm>=1.40"]

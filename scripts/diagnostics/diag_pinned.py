@@ -5,9 +5,9 @@ cache_control, provider pinned to "anthropic", allow_fallbacks=false) and prints
 the full response — including the `provider` field that tells us which backend
 handled the call.
 """
+import json
 import os
 import sys
-import json
 import urllib.request
 
 key = os.environ.get("OPENROUTER_API_KEY")

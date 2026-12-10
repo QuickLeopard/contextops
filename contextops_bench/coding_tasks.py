@@ -37,9 +37,10 @@ import subprocess
 import sys
 import time
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from contextops.proxy import DEFAULT_PORT, estimate_cost_usd, messages_url
 
@@ -752,6 +753,7 @@ def run_task(task: CodingTask, caller: Caller, *, arm: str,
         proc = subprocess.run(
             [sys.executable, "-m", "pytest", task.test_filename, "-x", "-q"],
             cwd=workdir, capture_output=True, text=True, timeout=120,
+        check=False,
         )
         output_tail = (proc.stdout + proc.stderr).strip()[-600:]
         if proc.returncode == 0:
@@ -782,8 +784,8 @@ def run_task(task: CodingTask, caller: Caller, *, arm: str,
                 cache_creation_tokens=usage_total.cache_creation_tokens
                 + usage.cache_creation_tokens,
             )
-        except Exception:
-            pass  # review is telemetry, not a gate — never fail a task on it
+        except Exception:  # noqa: BLE001, S110 — review is telemetry, not a gate
+            pass
 
     cost = estimate_cost_usd(
         model="claude-haiku-4-5",  # pricing anchor for both arms (same model class)

@@ -19,14 +19,14 @@ from contextops.judge import score_many
 from contextops_bench.clients import CompletionResponse
 from contextops_bench.curator_bench import (
     ALL_PROMPT_STYLES,
-    CurationBenchItem,
     PROMPT_STYLES,
+    CurationBenchItem,
     _ClientAsJudge,
     evaluate_curator_quality_gate,
     generate_curation_dataset,
     load_curation_dataset,
-    run_curator_bench,
     render_curator_summary,
+    run_curator_bench,
 )
 from contextops_bench.embedders import TfidfEmbedder
 
@@ -412,9 +412,8 @@ def test_generate_curation_dataset_embedder_relevant_scores_higher_than_noise():
                           {n for n in PROMPT_STYLES["qa_short"]["noise"]}]
         noise_sims = [c.similarity for c in it.chunks if c.text in
                       set(PROMPT_STYLES["qa_short"]["noise"])]
-        if relevant_sims and noise_sims:
-            if max(relevant_sims) > max(noise_sims):
-                higher_count += 1
+        if relevant_sims and noise_sims and max(relevant_sims) > max(noise_sims):
+            higher_count += 1
     assert higher_count > len(items) * 0.5
 
 
@@ -471,8 +470,8 @@ def test_load_curation_dataset_not_a_list_raises(tmp_path):
     path.write_text(json.dumps({"not": "a list"}))
     try:
         load_curation_dataset(str(path))
-        assert False, "expected ValueError"
-    except ValueError as e:
+        assert False, "expected TypeError"
+    except TypeError as e:
         assert "expected a JSON list" in str(e)
 
 
