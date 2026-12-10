@@ -1,16 +1,18 @@
 {
-  "generated_at": "2026-12-08T15:07:18+00:00",
+  "generated_at": "2026-12-10T04:50:29+00:00",
   "optimized": {
     "n": 50,
     "errors": 0,
     "prompt_tokens_mean": 254.1,
     "prompt_tokens_p50": 249.5,
-    "completion_tokens_mean": 3.2,
+    "prompt_volume_mean": 4618.1,
+    "prompt_volume_p50": 4613.5,
+    "completion_tokens_mean": 3,
     "cached_tokens_mean": 4014.9,
-    "cost_usd_total": 0.130426,
-    "cost_usd_per_call": 0.002609,
-    "latency_ms_p50": 1377.9,
-    "latency_ms_p95": 1778.6,
+    "cost_usd_total": 0.130276,
+    "cost_usd_per_call": 0.002606,
+    "latency_ms_p50": 1915.4,
+    "latency_ms_p95": 11830.5,
     "cache_hit_rate_mean": 0.869,
     "cache_hit_rate_p50": 0.942,
     "error_breakdown": {},
@@ -18,19 +20,28 @@
   },
   "baseline": {
     "n": 50,
-    "errors": 0,
-    "prompt_tokens_mean": 4618.2,
-    "prompt_tokens_p50": 4613.5,
+    "errors": 4,
+    "prompt_tokens_mean": 4582.2,
+    "prompt_tokens_p50": 4596.5,
+    "prompt_volume_mean": 4582.2,
+    "prompt_volume_p50": 4596.5,
     "completion_tokens_mean": 3.1,
     "cached_tokens_mean": 0,
-    "cost_usd_total": 0.695058,
-    "cost_usd_per_call": 0.013901,
-    "latency_ms_p50": 1365.0,
-    "latency_ms_p95": 2134.9,
+    "cost_usd_total": 0.63984,
+    "cost_usd_per_call": 0.012797,
+    "latency_ms_p50": 1173.2,
+    "latency_ms_p95": 9696.2,
     "cache_hit_rate_mean": 0.0,
     "cache_hit_rate_p50": 0.0,
-    "error_breakdown": {},
-    "error_samples": []
+    "error_breakdown": {
+      "network": 4
+    },
+    "error_samples": [
+      "Remote end closed connection without response",
+      "Remote end closed connection without response",
+      "Remote end closed connection without response",
+      "Remote end closed connection without response"
+    ]
   },
   "excluded": {
     "optimized": {
@@ -38,6 +49,8 @@
       "errors": 0,
       "prompt_tokens_mean": 0.0,
       "prompt_tokens_p50": 0.0,
+      "prompt_volume_mean": 0.0,
+      "prompt_volume_p50": 0.0,
       "completion_tokens_mean": 0.0,
       "cached_tokens_mean": 0.0,
       "cost_usd_total": 0.0,
@@ -54,6 +67,8 @@
       "errors": 0,
       "prompt_tokens_mean": 0.0,
       "prompt_tokens_p50": 0.0,
+      "prompt_volume_mean": 0.0,
+      "prompt_volume_p50": 0.0,
       "completion_tokens_mean": 0.0,
       "cached_tokens_mean": 0.0,
       "cost_usd_total": 0.0,
@@ -69,16 +84,16 @@
   },
   "delta": {
     "cache_hit_rate_delta": 0.869,
-    "cost_per_call_delta_usd": -0.011292,
-    "prompt_tokens_delta_mean": -4364.1,
-    "cost_delta_ci_low_usd": -0.012309,
-    "cost_delta_ci_high_usd": -0.009998,
-    "effect_size_pct": -90.17,
-    "prompt_tokens_delta_ci_low": -4364.18,
-    "prompt_tokens_delta_ci_high": -4364.02,
-    "latency_ms_p50_delta": 1.2,
-    "latency_ms_p50_delta_ci_low": -73.038673,
-    "latency_ms_p50_delta_ci_high": 60.820756
+    "cost_per_call_delta_usd": -0.010191,
+    "prompt_tokens_delta_mean": 35.9,
+    "cost_delta_ci_low_usd": -0.012008,
+    "cost_delta_ci_high_usd": -0.007864,
+    "effect_size_pct": -90.51,
+    "prompt_tokens_delta_ci_low": 8.7,
+    "prompt_tokens_delta_ci_high": 72.12,
+    "latency_ms_p50_delta": 606.1,
+    "latency_ms_p50_delta_ci_low": -423.10766,
+    "latency_ms_p50_delta_ci_high": 1257.603267
   },
   "breakdown": [
     {
@@ -196,9 +211,11 @@
   "model": "claude-sonnet-4-6",
   "quality": {
     "n": 50,
-    "error_rate": 0.0,
-    "error_breakdown": {},
-    "confidence": "high",
+    "error_rate": 0.08,
+    "error_breakdown": {
+      "network": 4
+    },
+    "confidence": "medium",
     "low_n": false,
     "high_error_rate": false,
     "has_auth_errors": false,

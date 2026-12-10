@@ -1,23 +1,30 @@
 {
+  "generated_at": "2026-12-10T04:50:41+00:00",
   "optimized": {
     "n": 30,
     "errors": 0,
     "prompt_tokens_mean": 3590.0,
     "prompt_tokens_p50": 3580.0,
+    "prompt_volume_mean": 3590.0,
+    "prompt_volume_p50": 3580.0,
     "completion_tokens_mean": 25.8,
     "cached_tokens_mean": 204.0,
     "cost_usd_total": 0.032595,
     "cost_usd_per_call": 0.001087,
     "latency_ms_p50": 1021.0,
     "latency_ms_p95": 1418.8,
-    "cache_hit_rate_mean": 0.055,
-    "cache_hit_rate_p50": 0.0
+    "cache_hit_rate_mean": 0.03,
+    "cache_hit_rate_p50": 0.0,
+    "error_breakdown": {},
+    "error_samples": []
   },
   "baseline": {
     "n": 30,
     "errors": 0,
     "prompt_tokens_mean": 3591.0,
     "prompt_tokens_p50": 3581.0,
+    "prompt_volume_mean": 3591.0,
+    "prompt_volume_p50": 3581.0,
     "completion_tokens_mean": 26.6,
     "cached_tokens_mean": 0,
     "cost_usd_total": 0.034311,
@@ -25,7 +32,9 @@
     "latency_ms_p50": 1016.8,
     "latency_ms_p95": 1156.5,
     "cache_hit_rate_mean": 0.0,
-    "cache_hit_rate_p50": 0.0
+    "cache_hit_rate_p50": 0.0,
+    "error_breakdown": {},
+    "error_samples": []
   },
   "excluded": {
     "optimized": {
@@ -33,6 +42,8 @@
       "errors": 0,
       "prompt_tokens_mean": 0.0,
       "prompt_tokens_p50": 0.0,
+      "prompt_volume_mean": 0.0,
+      "prompt_volume_p50": 0.0,
       "completion_tokens_mean": 0.0,
       "cached_tokens_mean": 0.0,
       "cost_usd_total": 0.0,
@@ -40,13 +51,17 @@
       "latency_ms_p50": 0.0,
       "latency_ms_p95": 0.0,
       "cache_hit_rate_mean": 0.0,
-      "cache_hit_rate_p50": 0.0
+      "cache_hit_rate_p50": 0.0,
+      "error_breakdown": {},
+      "error_samples": []
     },
     "baseline": {
       "n": 0,
       "errors": 0,
       "prompt_tokens_mean": 0.0,
       "prompt_tokens_p50": 0.0,
+      "prompt_volume_mean": 0.0,
+      "prompt_volume_p50": 0.0,
       "completion_tokens_mean": 0.0,
       "cached_tokens_mean": 0.0,
       "cost_usd_total": 0.0,
@@ -54,13 +69,158 @@
       "latency_ms_p50": 0.0,
       "latency_ms_p95": 0.0,
       "cache_hit_rate_mean": 0.0,
-      "cache_hit_rate_p50": 0.0
+      "cache_hit_rate_p50": 0.0,
+      "error_breakdown": {},
+      "error_samples": []
     },
     "count": 0
   },
   "delta": {
-    "cache_hit_rate_delta": 0.055,
+    "cache_hit_rate_delta": 0.03,
     "cost_per_call_delta_usd": -5.7e-05,
-    "prompt_tokens_delta_mean": -1.0
-  }
+    "prompt_tokens_delta_mean": -1.0,
+    "cost_delta_ci_low_usd": -0.000139,
+    "cost_delta_ci_high_usd": 0.0,
+    "effect_size_pct": -0.03,
+    "prompt_tokens_delta_ci_low": -1.0,
+    "prompt_tokens_delta_ci_high": -1.0,
+    "latency_ms_p50_delta": 12.7,
+    "latency_ms_p50_delta_ci_low": -15.991235,
+    "latency_ms_p50_delta_ci_high": 93.989952
+  },
+  "breakdown": [
+    {
+      "prompt_id": 25,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3552,
+      "baseline_cost": 0.001146,
+      "optimized_cost": 0.00032,
+      "delta_cost": -0.000826,
+      "delta_pct": -72.1,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.463
+    },
+    {
+      "prompt_id": 23,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3813,
+      "baseline_cost": 0.001202,
+      "optimized_cost": 0.000398,
+      "delta_cost": -0.000804,
+      "delta_pct": -66.91,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.445
+    },
+    {
+      "prompt_id": 20,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3651,
+      "baseline_cost": 0.001176,
+      "optimized_cost": 0.001118,
+      "delta_cost": -5.8e-05,
+      "delta_pct": -4.92,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.0
+    },
+    {
+      "prompt_id": 7,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3420,
+      "baseline_cost": 0.001106,
+      "optimized_cost": 0.001061,
+      "delta_cost": -4.5e-05,
+      "delta_pct": -4.09,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.0
+    },
+    {
+      "prompt_id": 4,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3546,
+      "baseline_cost": 0.001144,
+      "optimized_cost": 0.001109,
+      "delta_cost": -3.5e-05,
+      "delta_pct": -3.09,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.0
+    },
+    {
+      "prompt_id": 27,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3634,
+      "baseline_cost": 0.001136,
+      "optimized_cost": 0.00117,
+      "delta_cost": 3.5e-05,
+      "delta_pct": 3.06,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.0
+    },
+    {
+      "prompt_id": 15,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3572,
+      "baseline_cost": 0.001119,
+      "optimized_cost": 0.001152,
+      "delta_cost": 3.2e-05,
+      "delta_pct": 2.88,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.0
+    },
+    {
+      "prompt_id": 16,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3604,
+      "baseline_cost": 0.001129,
+      "optimized_cost": 0.001161,
+      "delta_cost": 3.2e-05,
+      "delta_pct": 2.85,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.0
+    },
+    {
+      "prompt_id": 18,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3754,
+      "baseline_cost": 0.001174,
+      "optimized_cost": 0.001206,
+      "delta_cost": 3.2e-05,
+      "delta_pct": 2.74,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.0
+    },
+    {
+      "prompt_id": 0,
+      "model": "google/gemini-2.5-flash",
+      "prompt_tokens": 3432,
+      "baseline_cost": 0.001082,
+      "optimized_cost": 0.001055,
+      "delta_cost": -2.8e-05,
+      "delta_pct": -2.57,
+      "baseline_cache_hit": 0.0,
+      "optimized_cache_hit": 0.0
+    }
+  ],
+  "provider": "openrouter",
+  "model": "google/gemini-2.5-flash",
+  "quality": {
+    "n": 30,
+    "error_rate": 0.0,
+    "error_breakdown": {},
+    "confidence": "high",
+    "low_n": false,
+    "high_error_rate": false,
+    "has_auth_errors": false,
+    "has_ci": true,
+    "cost_significant": false,
+    "token_significant": true,
+    "latency_significant": false,
+    "local_provider": false,
+    "significant": false,
+    "cache_marker_dropped": false,
+    "verified": false,
+    "reasons": [
+      "cost delta 95% CI [-0.000139, +0.000000] includes zero"
+    ]
+  },
+  "resummarized_from_csv": "bench/results/cloud_google_gemini-2.5-flash.csv"
 }

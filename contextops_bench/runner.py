@@ -15,6 +15,28 @@ from contextops.optimizer import count_tokens, reorder
 from contextops_bench.breakdown import per_prompt_breakdown, render_breakdown_table
 from contextops_bench.clients import BenchResult, CompletionResponse
 from contextops_bench.quality import evaluate_quality_gate, summarize_errors
+
+# Providers whose usage shape reports `prompt_tokens` as the TOTAL including
+# cache hits (OpenAI-style: prompt_tokens = whole prompt, cached_tokens =
+# the cached subset). Anthropic-style providers (direct_anthropic, direct_zen)
+# EXCLUDE cache reads from input_tokens. True prompt volume is:
+#   cache-inclusive provider -> prompt_tokens
+#   cache-exclusive provider -> prompt_tokens + cached_tokens
+# Without this split, OpenAI-family rows double-count the cache (their
+# prompt_tokens already includes it) — the "same prompt, two sizes" bug.
+_CACHE_INCLUSIVE_PROVIDERS = ("openai", "openrouter", "google", "echo")
+
+
+def _prompt_volume(prompt_tokens: int, cached_tokens: int, provider: str,
+                   cache_creation_tokens: int = 0) -> int:
+    """True prompt size for one observation, provider-semantics-aware."""
+    if any(p in provider for p in _CACHE_INCLUSIVE_PROVIDERS):
+        return prompt_tokens
+    # Cache-exclusive (Anthropic-style): input excludes BOTH cache reads and
+    # the created prefix, so true volume adds both. Without the creation term,
+    # write calls under-report by the created prefix (bounded distortion, but
+    # visible as a negative volume delta on cache-heavy optimized arms).
+    return prompt_tokens + cached_tokens + cache_creation_tokens
 from contextops_bench.stats import bootstrap_ci, effect_size_pct
 
 # Sections treated as "stable" content (sent in the system message for
@@ -142,6 +164,7 @@ def run_one(
             max_tokens=32,
             **complete_kwargs,
         )
+        usage = resp.raw.get("usage", {}) if isinstance(resp.raw, dict) else {}
         return BenchResult(
             prompt_id=prompt_id,
             model=target.model,
@@ -150,6 +173,7 @@ def run_one(
             prompt_tokens=resp.prompt_tokens,
             completion_tokens=resp.completion_tokens,
             cached_tokens=resp.cached_tokens,
+            cache_creation_tokens=usage.get("cache_creation_input_tokens", 0) or 0,
             cost_usd=resp.cost_usd,
             latency_ms=resp.raw.get("_latency_ms", 0.0),  # optional override
             section_order=section_order,
@@ -338,9 +362,15 @@ def summarize(
                 - summary["baseline"]["cost_usd_per_call"],
                 6,
             ),
+            # Token delta vs TRUE PROMPT VOLUME (billed input + cache reads),
+            # not the billed input alone: a pure reorder changes zero tokens,
+            # so the honest delta is ~0 — the OLD input-only formula reported
+            # huge phantom "savings" (e.g. -4364 tokens) for cache-heavy
+            # optimized arms, because their input_tokens shrank when caching
+            # engaged. Same fix as the proxy's true-volume logging (v0.5.1).
             "prompt_tokens_delta_mean": round(
-                summary["optimized"]["prompt_tokens_mean"]
-                - summary["baseline"]["prompt_tokens_mean"],
+                summary["optimized"]["prompt_volume_mean"]
+                - summary["baseline"]["prompt_volume_mean"],
                 1,
             ),
         }
@@ -361,8 +391,12 @@ def summarize(
         # Token and latency deltas + paired bootstrap CIs (v0.4, Track C).
         # Local/self-hosted providers report zero cost, so the quality gate
         # verifies them on statistically significant token or latency savings.
-        opt_tokens = [float(r.prompt_tokens) for r in optimized]
-        base_tokens = [float(r.prompt_tokens) for r in baseline]
+        # Token diffs use true prompt volume (billed input + cache reads) —
+        # see the prompt_tokens_delta_mean note above.
+        opt_tokens = [float(_prompt_volume(r.prompt_tokens, r.cached_tokens, r.provider,
+                                           r.cache_creation_tokens)) for r in optimized]
+        base_tokens = [float(_prompt_volume(r.prompt_tokens, r.cached_tokens, r.provider,
+                                            r.cache_creation_tokens)) for r in baseline]
         token_pairs = list(zip(opt_tokens, base_tokens))
         if token_pairs:
             token_diffs = [o - b for o, b in token_pairs]
@@ -406,6 +440,7 @@ def _stats(rows: list[BenchResult]) -> dict:
         return {
             "n": 0, "errors": 0,
             "prompt_tokens_mean": 0.0, "prompt_tokens_p50": 0.0,
+            "prompt_volume_mean": 0.0, "prompt_volume_p50": 0.0,
             "completion_tokens_mean": 0.0, "cached_tokens_mean": 0.0,
             "cost_usd_total": 0.0, "cost_usd_per_call": 0.0,
             "latency_ms_p50": 0.0, "latency_ms_p95": 0.0,
@@ -413,6 +448,8 @@ def _stats(rows: list[BenchResult]) -> dict:
             "error_breakdown": {}, "error_samples": [],
         }
     prompt_tokens = [r.prompt_tokens for r in rows]
+    volumes = [_prompt_volume(r.prompt_tokens, r.cached_tokens, r.provider,
+                              r.cache_creation_tokens) for r in rows]
     completion_tokens = [r.completion_tokens for r in rows]
     cached_tokens = [r.cached_tokens for r in rows]
     costs = [r.cost_usd for r in rows]
@@ -431,8 +468,14 @@ def _stats(rows: list[BenchResult]) -> dict:
     return {
         "n": len(rows),
         "errors": len(errors),
+        # `prompt_tokens_*` is the BILLED uncached input, exactly as the
+        # provider reports it (Anthropic-family APIs EXCLUDE cached tokens
+        # from `input_tokens`). It is NOT the size of the prompt. The true
+        # prompt volume is `prompt_volume_*` = billed input + cache reads.
         "prompt_tokens_mean": round(statistics.mean(prompt_tokens), 1),
         "prompt_tokens_p50": round(statistics.median(prompt_tokens), 1),
+        "prompt_volume_mean": round(statistics.mean(volumes), 1),
+        "prompt_volume_p50": round(statistics.median(volumes), 1),
         "completion_tokens_mean": round(statistics.mean(completion_tokens), 1),
         "cached_tokens_mean": round(statistics.mean(cached_tokens), 1),
         "cost_usd_total": round(sum(costs), 6),
@@ -459,7 +502,8 @@ def render_summary(summary: dict, label: str) -> str:
         if not s or s.get("n", 0) == 0:
             continue
         lines.append(f"\n[{side.upper()}] (n={s.get('n', 0)}, errors={s.get('errors', 0)})")
-        lines.append(f"  prompt tokens:     mean={s['prompt_tokens_mean']:>8}  p50={s['prompt_tokens_p50']:>8}")
+        lines.append(f"  uncached input tokens (billed): mean={s['prompt_tokens_mean']:>8}  p50={s['prompt_tokens_p50']:>8}")
+        lines.append(f"  prompt volume (true size):      mean={s['prompt_volume_mean']:>8}  p50={s['prompt_volume_p50']:>8}")
         lines.append(f"  completion tokens: mean={s['completion_tokens_mean']:>8}")
         lines.append(f"  cached tokens:     mean={s['cached_tokens_mean']:>8}")
         lines.append(f"  cache hit rate:    mean={s['cache_hit_rate_mean']:.1%}  p50={s['cache_hit_rate_p50']:.1%}")
@@ -483,7 +527,7 @@ def render_summary(summary: dict, label: str) -> str:
         lines.append(f"  cache hit rate:    {sign}{d['cache_hit_rate_delta']:.1%}")
         sign = "+" if d["cost_per_call_delta_usd"] >= 0 else ""
         lines.append(f"  cost / call:       {sign}${d['cost_per_call_delta_usd']:.6f}")
-        lines.append(f"  prompt tokens:     {d['prompt_tokens_delta_mean']:+.1f}")
+        lines.append(f"  prompt volume Δ:   {d['prompt_tokens_delta_mean']:+.1f}")
         if "cost_delta_ci_low_usd" in d:
             lines.append(
                 f"  cost Δ CI @ 95%:  [${d['cost_delta_ci_low_usd']:+.6f}, "

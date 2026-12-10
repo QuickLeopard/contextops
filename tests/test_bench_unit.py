@@ -4,7 +4,7 @@ import csv
 
 from contextops_bench.clients import EchoClient, get_client
 from contextops_bench.prompt_factory import EDGE_CASES, generate_many
-from contextops_bench.runner import run_batch, save_csv, summarize
+from contextops_bench.runner import BenchResult, run_batch, save_csv, summarize
 
 
 def test_generate_many_count():
@@ -376,6 +376,81 @@ def test_summarize_basic_stats():
     assert s["optimized"]["n"] == 20
     assert s["baseline"]["n"] == 20
     assert s["optimized"]["errors"] == 0
+
+
+def test_summarize_reports_true_prompt_volume():
+    """`prompt_volume_*` = billed input + cache reads (the actual prompt size),
+    while `prompt_tokens_*` stays the raw billed-uncached input. EchoClient
+    accumulates cache, so these two legitimately differ."""
+    prompts = list(generate_many(n=10, seed=7))
+    results = run_batch(prompts, client=EchoClient(), parallel=1, cache_warm=False)
+    arm = summarize(results)["optimized"]
+    assert "prompt_volume_mean" in arm and "prompt_volume_p50" in arm
+    # EchoClient is cache-INCLUSIVE (prompt_tokens = full count), so volume
+    # equals prompt_tokens; the exclusive-provider case (volume > input) is
+    # covered by test_prompt_volume_cache_inclusive_providers_not_double_counted.
+    assert arm["prompt_volume_mean"] == arm["prompt_tokens_mean"]
+
+
+def test_token_delta_uses_true_volume_no_phantom_reorder_savings():
+    """A pure reorder sends the SAME tokens — only the cache billing changes.
+    The delta must be ~0, not the old input-only formula's huge phantom
+    'savings' (optimized input_tokens shrinks when caching engages)."""
+    prompts = list(generate_many(n=10, seed=7))
+    results = run_batch(prompts, client=EchoClient(), parallel=1, cache_warm=False)
+    delta = summarize(results)["delta"]
+    assert abs(delta["prompt_tokens_delta_mean"]) < 1.0
+
+
+def test_token_delta_volume_equals_input_when_no_cache():
+    """Providers that report no cache usage keep volume == input, so local-
+    provider quality gates (token-delta verified) are unaffected."""
+    row_opt = BenchResult(prompt_id=0, model="m", provider="tgi", use_optimized=True,
+                          prompt_tokens=500, completion_tokens=10, cached_tokens=0,
+                          cost_usd=0.0, latency_ms=100.0, error="")
+    row_base = BenchResult(prompt_id=0, model="m", provider="tgi", use_optimized=False,
+                           prompt_tokens=600, completion_tokens=10, cached_tokens=0,
+                           cost_usd=0.0, latency_ms=110.0, error="")
+    s = summarize([row_opt, row_base])
+    assert s["optimized"]["prompt_volume_mean"] == 500.0
+    assert s["baseline"]["prompt_volume_mean"] == 600.0
+    assert s["delta"]["prompt_tokens_delta_mean"] == -100.0
+
+
+def test_prompt_volume_cache_inclusive_providers_not_double_counted():
+    """OpenAI-family (and EchoClient) report prompt_tokens as the TOTAL with
+    cached_tokens as the overlapping subset — volume must NOT add them, or a
+    cached call looks twice its real size."""
+    row = BenchResult(prompt_id=0, model="m", provider="openai", use_optimized=True,
+                      prompt_tokens=500, completion_tokens=10, cached_tokens=200,
+                      cost_usd=0.0, latency_ms=100.0, error="")
+    echo = BenchResult(prompt_id=0, model="m", provider="echo", use_optimized=True,
+                       prompt_tokens=500, completion_tokens=10, cached_tokens=200,
+                       cost_usd=0.0, latency_ms=100.0, error="")
+    anthropic = BenchResult(prompt_id=0, model="m", provider="direct_zen",
+                            use_optimized=True, prompt_tokens=300, completion_tokens=10,
+                            cached_tokens=200, cost_usd=0.0, latency_ms=100.0, error="")
+    s = summarize([row, echo, anthropic])
+    # openai + echo: volume == prompt_tokens (500 each); zen: 300 + 200 = 500.
+    assert s["optimized"]["prompt_volume_mean"] == 500.0
+
+
+def test_token_delta_near_zero_when_reorder_preserves_volume():
+    """Same true volume in both arms (cache-inclusive provider, cache varies)
+    → delta ≈ 0 even though billed input differs wildly."""
+    rows = [
+        BenchResult(prompt_id=i, model="m", provider="openai",
+                    use_optimized=True, prompt_tokens=1000, completion_tokens=10,
+                    cached_tokens=900 if i else 0, cost_usd=0.001, latency_ms=10.0, error="")
+        for i in range(5)
+    ] + [
+        BenchResult(prompt_id=i, model="m", provider="openai",
+                    use_optimized=False, prompt_tokens=1000, completion_tokens=10,
+                    cached_tokens=0, cost_usd=0.001, latency_ms=10.0, error="")
+        for i in range(5)
+    ]
+    delta = summarize(rows)["delta"]
+    assert abs(delta["prompt_tokens_delta_mean"]) < 1.0
 
 
 def test_summarize_includes_timestamp_and_error_breakdown():

@@ -1,9 +1,12 @@
 {
+  "generated_at": "2026-12-10T04:50:40+00:00",
   "optimized": {
     "n": 30,
     "errors": 3,
     "prompt_tokens_mean": 3406.6,
     "prompt_tokens_p50": 3405.0,
+    "prompt_volume_mean": 3406.6,
+    "prompt_volume_p50": 3405.0,
     "completion_tokens_mean": 25.7,
     "cached_tokens_mean": 2560,
     "cost_usd_total": 0.003934,
@@ -11,13 +14,23 @@
     "latency_ms_p50": 1799.4,
     "latency_ms_p95": 12125.1,
     "cache_hit_rate_mean": 0.394,
-    "cache_hit_rate_p50": 0.468
+    "cache_hit_rate_p50": 0.468,
+    "error_breakdown": {
+      "network": 3
+    },
+    "error_samples": [
+      "Remote end closed connection without response",
+      "Remote end closed connection without response",
+      "Remote end closed connection without response"
+    ]
   },
   "baseline": {
     "n": 30,
     "errors": 4,
     "prompt_tokens_mean": 3404.1,
     "prompt_tokens_p50": 3402.0,
+    "prompt_volume_mean": 3404.1,
+    "prompt_volume_p50": 3402.0,
     "completion_tokens_mean": 26.4,
     "cached_tokens_mean": 0,
     "cost_usd_total": 0.013754,
@@ -25,7 +38,16 @@
     "latency_ms_p50": 2195.9,
     "latency_ms_p95": 16544.4,
     "cache_hit_rate_mean": 0.0,
-    "cache_hit_rate_p50": 0.0
+    "cache_hit_rate_p50": 0.0,
+    "error_breakdown": {
+      "network": 4
+    },
+    "error_samples": [
+      "Remote end closed connection without response",
+      "Remote end closed connection without response",
+      "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1082)>",
+      "Remote end closed connection without response"
+    ]
   },
   "excluded": {
     "optimized": {
@@ -33,6 +55,8 @@
       "errors": 0,
       "prompt_tokens_mean": 0.0,
       "prompt_tokens_p50": 0.0,
+      "prompt_volume_mean": 0.0,
+      "prompt_volume_p50": 0.0,
       "completion_tokens_mean": 0.0,
       "cached_tokens_mean": 0.0,
       "cost_usd_total": 0.0,
@@ -40,13 +64,17 @@
       "latency_ms_p50": 0.0,
       "latency_ms_p95": 0.0,
       "cache_hit_rate_mean": 0.0,
-      "cache_hit_rate_p50": 0.0
+      "cache_hit_rate_p50": 0.0,
+      "error_breakdown": {},
+      "error_samples": []
     },
     "baseline": {
       "n": 0,
       "errors": 0,
       "prompt_tokens_mean": 0.0,
       "prompt_tokens_p50": 0.0,
+      "prompt_volume_mean": 0.0,
+      "prompt_volume_p50": 0.0,
       "completion_tokens_mean": 0.0,
       "cached_tokens_mean": 0.0,
       "cost_usd_total": 0.0,
@@ -54,7 +82,9 @@
       "latency_ms_p50": 0.0,
       "latency_ms_p95": 0.0,
       "cache_hit_rate_mean": 0.0,
-      "cache_hit_rate_p50": 0.0
+      "cache_hit_rate_p50": 0.0,
+      "error_breakdown": {},
+      "error_samples": []
     },
     "count": 0
   },
@@ -64,7 +94,12 @@
     "prompt_tokens_delta_mean": 2.5,
     "cost_delta_ci_low_usd": -0.000395,
     "cost_delta_ci_high_usd": -0.000249,
-    "effect_size_pct": -78.94
+    "effect_size_pct": -78.94,
+    "prompt_tokens_delta_ci_low": 2.066667,
+    "prompt_tokens_delta_ci_high": 3.0,
+    "latency_ms_p50_delta": -57.8,
+    "latency_ms_p50_delta_ci_low": -3966.482919,
+    "latency_ms_p50_delta_ci_high": 1669.809756
   },
   "breakdown": [
     {
@@ -177,5 +212,28 @@
       "baseline_cache_hit": 0.0,
       "optimized_cache_hit": 0.489
     }
-  ]
+  ],
+  "provider": "openrouter",
+  "model": "openai/gpt-4o-mini",
+  "quality": {
+    "n": 30,
+    "error_rate": 0.133,
+    "error_breakdown": {
+      "network": 7
+    },
+    "confidence": "medium",
+    "low_n": false,
+    "high_error_rate": false,
+    "has_auth_errors": false,
+    "has_ci": true,
+    "cost_significant": true,
+    "token_significant": true,
+    "latency_significant": false,
+    "local_provider": false,
+    "significant": true,
+    "cache_marker_dropped": false,
+    "verified": true,
+    "reasons": []
+  },
+  "resummarized_from_csv": "bench/results/cloud_openai_gpt-4o-mini.csv"
 }

@@ -38,6 +38,12 @@ class BenchResult:
     prompt_tokens: int
     completion_tokens: int
     cached_tokens: int = 0
+    # Cache-CREATION tokens (Anthropic `cache_creation_input_tokens`): the
+    # prefix written to the provider's cache on this call. Needed for true
+    # prompt volume on cache-exclusive providers — a write call's input_tokens
+    # excludes BOTH reads and the created prefix, so without this column the
+    # volume of write calls is under-reported by the created prefix size.
+    cache_creation_tokens: int = 0
     cost_usd: float = 0.0
     latency_ms: float = 0.0
     error: str = ""

@@ -1,9 +1,12 @@
 {
+  "generated_at": "2026-12-10T04:50:41+00:00",
   "optimized": {
     "n": 10,
     "errors": 0,
     "prompt_tokens_mean": 350.5,
     "prompt_tokens_p50": 332.5,
+    "prompt_volume_mean": 350.5,
+    "prompt_volume_p50": 332.5,
     "completion_tokens_mean": 4,
     "cached_tokens_mean": 9.8,
     "cost_usd_total": 0.0,
@@ -11,13 +14,17 @@
     "latency_ms_p50": 0.0,
     "latency_ms_p95": 0.0,
     "cache_hit_rate_mean": 0.038,
-    "cache_hit_rate_p50": 0.0
+    "cache_hit_rate_p50": 0.0,
+    "error_breakdown": {},
+    "error_samples": []
   },
   "baseline": {
     "n": 10,
     "errors": 0,
     "prompt_tokens_mean": 350.5,
     "prompt_tokens_p50": 332.5,
+    "prompt_volume_mean": 350.5,
+    "prompt_volume_p50": 332.5,
     "completion_tokens_mean": 4,
     "cached_tokens_mean": 18.1,
     "cost_usd_total": 0.0,
@@ -25,7 +32,9 @@
     "latency_ms_p50": 0.0,
     "latency_ms_p95": 0.0,
     "cache_hit_rate_mean": 0.042,
-    "cache_hit_rate_p50": 0.0
+    "cache_hit_rate_p50": 0.0,
+    "error_breakdown": {},
+    "error_samples": []
   },
   "excluded": {
     "optimized": {
@@ -33,6 +42,8 @@
       "errors": 0,
       "prompt_tokens_mean": 3752.8,
       "prompt_tokens_p50": 4.5,
+      "prompt_volume_mean": 3752.8,
+      "prompt_volume_p50": 4.5,
       "completion_tokens_mean": 4,
       "cached_tokens_mean": 0,
       "cost_usd_total": 0.0,
@@ -40,13 +51,17 @@
       "latency_ms_p50": 0.0,
       "latency_ms_p95": 0.0,
       "cache_hit_rate_mean": 0.0,
-      "cache_hit_rate_p50": 0.0
+      "cache_hit_rate_p50": 0.0,
+      "error_breakdown": {},
+      "error_samples": []
     },
     "baseline": {
       "n": 10,
       "errors": 0,
       "prompt_tokens_mean": 3752.8,
       "prompt_tokens_p50": 4.5,
+      "prompt_volume_mean": 3752.8,
+      "prompt_volume_p50": 4.5,
       "completion_tokens_mean": 4,
       "cached_tokens_mean": 562.5,
       "cost_usd_total": 0.0,
@@ -54,7 +69,9 @@
       "latency_ms_p50": 0.0,
       "latency_ms_p95": 0.0,
       "cache_hit_rate_mean": 0.026,
-      "cache_hit_rate_p50": 0.0
+      "cache_hit_rate_p50": 0.0,
+      "error_breakdown": {},
+      "error_samples": []
     },
     "count": 10
   },
@@ -64,7 +81,9 @@
     "prompt_tokens_delta_mean": 0.0,
     "cost_delta_ci_low_usd": 0.0,
     "cost_delta_ci_high_usd": 0.0,
-    "effect_size_pct": 0.0
+    "effect_size_pct": 0.0,
+    "prompt_tokens_delta_ci_low": 0.0,
+    "prompt_tokens_delta_ci_high": 0.0
   },
   "breakdown": [
     {
@@ -177,5 +196,29 @@
       "baseline_cache_hit": 0.166,
       "optimized_cache_hit": 0.129
     }
-  ]
+  ],
+  "provider": "echo",
+  "model": "echo-model",
+  "quality": {
+    "n": 10,
+    "error_rate": 0.0,
+    "error_breakdown": {},
+    "confidence": "high",
+    "low_n": true,
+    "high_error_rate": false,
+    "has_auth_errors": false,
+    "has_ci": true,
+    "cost_significant": false,
+    "token_significant": false,
+    "latency_significant": false,
+    "local_provider": false,
+    "significant": false,
+    "cache_marker_dropped": false,
+    "verified": false,
+    "reasons": [
+      "n=10 < min_n=20",
+      "cost delta 95% CI [+0.000000, +0.000000] includes zero"
+    ]
+  },
+  "resummarized_from_csv": "bench/results/smoke.csv"
 }
