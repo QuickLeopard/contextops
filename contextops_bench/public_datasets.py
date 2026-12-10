@@ -23,12 +23,10 @@ real TF-IDF cosine similarity between the question and each paragraph
 using the existing `TfidfEmbedder` — same per-item corpus scoping as
 `generate_curation_dataset(..., embedder=...)`. Note the scale caveat:
 TF-IDF cosines are much lower than synthetic uniform scores (typically
-0.01–0.45 on this data). Also note that `curate()` treats absent
-recency/trust signals as a neutral 1.0, which puts a floor under combined
-scores — for this dataset, use similarity-only weights
-(`CuratorConfig(weights={"similarity": 1.0, "recency": 0.0, "trust": 0.0})`,
-or `--weights similarity=1.0,recency=0,trust=0` on the bench CLI) so the
-threshold applies to raw similarity.
+0.01–0.45 on this data). Absent recency/trust signals are automatically
+renormalized away in `curate()` (since v0.5.2), so default weights apply
+to raw similarity; `--weights similarity=1.0,recency=0,trust=0` is kept
+explicit in the analysis script for clarity.
 
 Fetching uses the HuggingFace datasets-server `rows` API (JSON, paged by
 100), avoiding the ~500MB full-dataset download. Only `fetch_hotpotqa_rows`

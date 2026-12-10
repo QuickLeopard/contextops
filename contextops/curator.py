@@ -60,44 +60,44 @@ class CurationResult:
     scores: list[float]                        # combined score per kept chunk, same order as `kept`
 
 
-def _normalized_weights(weights: dict[str, float]) -> dict[str, float]:
-    """Re-normalize weights to sum to 1.0 so partial/odd weight dicts don't
-    silently produce scores outside the expected 0..1 range."""
-    total = sum(weights.values())
-    if total <= 0:
-        raise ValueError(f"CuratorConfig.weights must sum to > 0, got {weights}")
-    return {k: v / total for k, v in weights.items()}
-
-
-def _recency_score(updated_at: float | None, half_life_days: float, now: float) -> float:
+def _recency_score(updated_at: float, half_life_days: float, now: float) -> float:
     """Exponential half-life decay: a doc from today scores ~1.0, a doc aged
-    exactly `half_life_days` scores 0.5, older docs decay further. Unknown
-    recency is treated neutrally (1.0) — we don't want to punish chunks just
-    because the caller didn't supply a timestamp.
-    """
-    if updated_at is None:
-        return 1.0
+    exactly `half_life_days` scores 0.5, older docs decay further."""
     age_days = max(0.0, (now - updated_at) / 86400.0)
     return math.pow(0.5, age_days / half_life_days) if half_life_days > 0 else 1.0
 
 
-def _trust_score(trust_score: float | None) -> float:
-    """Unknown trust is treated neutrally (1.0), same rationale as recency."""
-    return 1.0 if trust_score is None else trust_score
-
-
 def score_chunk(chunk: DocumentChunk, config: CuratorConfig, *, now: float | None = None) -> float:
-    """Combined 0..1 score for one chunk. Pure function — deterministic given
-    `now` (defaults to current time only for the `updated_at` decay term)."""
+    """Combined 0..1 score for one chunk, renormalized over the signals that
+    are actually present.
+
+    Missing signals are NOT treated as a perfect 1.0: awarding free points
+    for absent metadata silently put a floor under every score (with the
+    default 60/20/20 weights, any dataset without timestamps/trust had a
+    0.40 floor — so `--threshold 0.05` dropped nothing at all). Instead,
+    weights of absent signals are redistributed proportionally to the
+    signals that exist:
+
+      only similarity        -> 100% similarity
+      similarity + trust     -> 75% similarity, 25% trust (scaled proportionally)
+      all three              -> unchanged (60% / 20% / 20%)
+    """
     now = time.time() if now is None else now
-    weights = _normalized_weights(config.weights)
-    recency = _recency_score(chunk.updated_at, config.half_life_days, now)
-    trust = _trust_score(chunk.trust_score)
-    return (
-        weights.get("similarity", 0.0) * chunk.similarity
-        + weights.get("recency", 0.0) * recency
-        + weights.get("trust", 0.0) * trust
-    )
+    raw_weights = config.weights
+    signals: dict[str, float] = {"similarity": chunk.similarity}
+    if chunk.updated_at is not None:
+        signals["recency"] = _recency_score(chunk.updated_at, config.half_life_days, now)
+    if chunk.trust_score is not None:
+        signals["trust"] = chunk.trust_score
+
+    active = {k: float(raw_weights.get(k, 0.0)) for k in signals if raw_weights.get(k, 0.0) > 0}
+    total = sum(active.values())
+    if total <= 0:
+        raise ValueError(
+            f"No present signals with positive weight (present: {sorted(signals)}, "
+            f"weights: {raw_weights})"
+        )
+    return sum((w / total) * signals[k] for k, w in active.items())
 
 
 def _tokenize(text: str) -> set[str]:
@@ -323,3 +323,91 @@ def context_precision(
         "precision": round(used_count / len(kept), 3),
         "per_chunk_used": per_chunk_used,
     }
+
+
+@dataclass(frozen=True)
+class TuneRow:
+    """One threshold evaluation against `metadata.is_supporting` labels."""
+
+    threshold: float
+    gold_recall: float
+    distractor_drop_rate: float
+    f1: float
+    kept_chunks: int
+
+
+def tune_threshold(
+    chunk_groups: list[list[DocumentChunk]],
+    config: CuratorConfig | None = None,
+    *,
+    grid: list[float] | None = None,
+    now: float | None = None,
+) -> list[TuneRow]:
+    """Sweep thresholds and score each against ground-truth labels.
+
+    Input is a list of chunk groups (one group per query, so cross-query
+    chunks are never deduped against each other). Chunks whose
+    `metadata.is_supporting` is truthy are the gold set; the rest are
+    distractors. Treat "keep" as predicting relevant:
+
+      precision = gold kept / all kept
+      recall    = gold kept / all gold  (1.0 vacuously if no gold labels)
+      F1        = 2 * P * R / (P + R)
+
+    Deterministic, zero LLM calls — runs `curate()` once per grid point.
+    """
+    config = config or CuratorConfig()
+    points = grid or [round(0.05 * i, 2) for i in range(1, 20)]  # 0.05 .. 0.95
+    rows: list[TuneRow] = []
+    for threshold in points:
+        cfg = CuratorConfig(
+            weights=dict(config.weights),
+            threshold=threshold,
+            dedup_threshold=config.dedup_threshold,
+            half_life_days=config.half_life_days,
+            max_chunks=config.max_chunks,
+            min_chunks=config.min_chunks,
+            threshold_mode=config.threshold_mode,
+            relative_threshold=config.relative_threshold,
+            selection=config.selection,
+            mmr_lambda=config.mmr_lambda,
+        )
+        n_gold = n_dist = gold_kept = dist_dropped = kept_total = 0
+        for group in chunk_groups:
+            result = curate(group, cfg, now=now)
+            kept_ids = {id(c) for c in result.kept}
+            kept_total += len(result.kept)
+            for c in group:
+                if (c.metadata or {}).get("is_supporting"):
+                    n_gold += 1
+                    if id(c) in kept_ids:
+                        gold_kept += 1
+                else:
+                    n_dist += 1
+                    if id(c) not in kept_ids:
+                        dist_dropped += 1
+        recall = gold_kept / n_gold if n_gold else 1.0
+        drop = dist_dropped / n_dist if n_dist else 1.0
+        precision = gold_kept / kept_total if kept_total else (1.0 if not n_gold else 0.0)
+        f1 = (2 * precision * recall / (precision + recall)
+              if (precision + recall) > 0 else 0.0)
+        rows.append(TuneRow(
+            threshold=threshold,
+            gold_recall=round(recall, 4),
+            distractor_drop_rate=round(drop, 4),
+            f1=round(f1, 4),
+            kept_chunks=kept_total,
+        ))
+    return rows
+
+
+def best_threshold(rows: list[TuneRow], *, target_recall: float = 0.0) -> TuneRow:
+    """Pick the best row, preferring F1 among thresholds that meet
+    `target_recall` (tie-break: higher distractor-drop rate, then higher
+    threshold). Falls back to the best-F1 row overall if no point reaches
+    the target recall (caller should surface that honestly)."""
+    if not rows:
+        raise ValueError("best_threshold requires at least one TuneRow")
+    eligible = [r for r in rows if r.gold_recall >= target_recall]
+    pool = eligible or rows
+    return max(pool, key=lambda r: (r.f1, r.distractor_drop_rate, r.threshold))

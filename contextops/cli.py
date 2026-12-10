@@ -31,7 +31,12 @@ from contextops.calibrate import (
     calibrate as calibrate_model,
 )
 from contextops.clients import EchoJudge, LiteLLMJudge
-from contextops.curator import CuratorConfig, DocumentChunk
+from contextops.curator import (
+    CuratorConfig,
+    DocumentChunk,
+    best_threshold,
+    tune_threshold,
+)
 from contextops.curator import curate as run_curate
 from contextops.dataset import DatasetItem
 from contextops.dataset import load as load_dataset
@@ -473,6 +478,10 @@ def compare(baseline_json: str, optimized_json: str | None) -> None:
               help="'mmr' = diversity-aware order, so --max-chunks keeps a diverse set")
 @click.option("--mmr-lambda", default=0.5, type=float,
               help="MMR tradeoff: 1.0 = pure relevance, 0.0 = pure diversity")
+@click.option("--tune", "tune_mode", is_flag=True,
+              help="Sweep thresholds against metadata.is_supporting labels instead of filtering one list")
+@click.option("--target-recall", default=0.0, type=float,
+              help="With --tune: prefer highest-F1 threshold keeping >= this fraction of gold chunks")
 def curate(
     chunks_json: str,
     weights: str,
@@ -484,10 +493,17 @@ def curate(
     relative_threshold: float,
     selection: str,
     mmr_lambda: float,
+    tune_mode: bool,
+    target_recall: float,
 ) -> None:
-    """Filter retrieved RAG chunks down to the ones worth paying tokens for."""
-    raw_chunks = json.loads(Path(chunks_json).read_text())
-    chunks = [DocumentChunk(**c) for c in raw_chunks]
+    """Filter retrieved RAG chunks down to the ones worth paying tokens for.
+
+    With --tune: reads labeled chunks (either a flat chunk list or a list of
+    {query, chunks} items) whose `metadata.is_supporting` marks gold chunks,
+    sweeps thresholds, and prints the threshold with the best F1 (optionally
+    subject to --target-recall).
+    """
+    raw = json.loads(Path(chunks_json).read_text())
 
     parsed_weights: dict[str, float] = {}
     for pair in weights.split(","):
@@ -507,6 +523,41 @@ def curate(
         selection=selection,
         mmr_lambda=mmr_lambda,
     )
+
+    if tune_mode:
+        if raw and isinstance(raw[0], dict) and "chunks" in raw[0]:
+            groups = [[DocumentChunk(**c) for c in item["chunks"]] for item in raw]
+        else:
+            groups = [[DocumentChunk(**c) for c in raw]]
+        rows = tune_threshold(groups, config)
+        best = best_threshold(rows, target_recall=target_recall)
+        met = best.gold_recall >= target_recall
+
+        table = Table(title="Threshold sweep (labeled chunks)")
+        for col in ("Threshold", "Gold recall", "Distractor drop", "F1", "Kept"):
+            table.add_column(col, justify="right")
+        for r in rows:
+            style = "bold green" if r.threshold == best.threshold else None
+            table.add_row(
+                f"{r.threshold:.2f}", f"{r.gold_recall:.1%}",
+                f"{r.distractor_drop_rate:.1%}", f"{r.f1:.3f}", str(r.kept_chunks),
+                style=style,
+            )
+        console.print(table)
+        console.print(
+            f"Best threshold: [bold green]{best.threshold:.2f}[/bold green] "
+            f"(F1 {best.f1:.3f}, gold recall {best.gold_recall:.1%}, "
+            f"distractor drop {best.distractor_drop_rate:.1%})"
+        )
+        if not met:
+            console.print(
+                f"[yellow]Warning: no threshold reached --target-recall={target_recall:.0%}; "
+                "showing best-F1 overall.[/yellow]"
+            )
+        console.print(f"Run: [dim]contextops curate --chunks {chunks_json} --threshold {best.threshold:.2f}[/dim]")
+        return
+
+    chunks = [DocumentChunk(**c) for c in raw]
     result = run_curate(chunks, config)
 
     kept_table = Table(title=f"Kept ({len(result.kept)})", show_lines=False)

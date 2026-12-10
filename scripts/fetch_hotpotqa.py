@@ -40,10 +40,10 @@ from contextops_bench.public_datasets import (
 # ranges — analyze a spread of thresholds around the documented ~0.05 value.
 _ANALYSIS_THRESHOLDS = (0.05, 0.10, 0.15, 0.20, 0.30)
 
-# HotpotQA chunks carry no recency/trust signals, and curate() treats missing
-# signals as a neutral 1.0 — with the default weights that puts a 0.4 floor
-# under every score, making the threshold meaningless. Weight similarity
-# alone so the threshold applies to raw TF-IDF cosine.
+# HotpotQA chunks carry no recency/trust signals; score_chunk() now
+# renormalizes weights over present signals automatically (so default
+# weights behave as pure similarity). Setting them explicitly also guards
+# the analysis against callers injecting timestamps into the dataset.
 _SIMILARITY_ONLY = {"similarity": 1.0, "recency": 0.0, "trust": 0.0}
 
 

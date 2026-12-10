@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **`contextops curate --tune [--target-recall R]`**: sweeps thresholds (0.05–0.95) against labeled chunks (`metadata.is_supporting`), printing the recall/distractor-drop/F1 table and the best threshold. Accepts both a flat chunk list and the multi-query `{query, chunks}` dataset format (each query curated independently). With `--target-recall`, picks the highest-F1 threshold meeting the recall bar (falls back to best-F1 with a warning if unreachable). Pure, zero-LLM `tune_threshold()` / `best_threshold()` in `contextops.curator`. On the 50-item HotpotQA sample: best F1 = 0.15 (55% gold / 63% distractors dropped); `--target-recall 0.85` selects 0.05 (93% gold / 7% dropped).
+
+### Changed
+- **BREAKING (curator scoring): `score_chunk()` renormalizes weights over the signals that are actually present.** Previously absent `updated_at`/`trust_score` were treated as a neutral `1.0`, which silently put a `0.40` floor under every score for datasets without metadata (with default 60/20/20 weights, `--threshold 0.05` dropped nothing at all). Now absent signals redistribute their weight proportionally (e.g. similarity-only → 100% similarity; similarity + trust → 75%/25%; all present → unchanged 60%/20%/20%). Removes the need for explicit zero-weight workarounds; raises `ValueError` when no present signal has positive weight.
+
 ## [0.5.1] — 2026-12-09
 
 The "works with your tools" release: local proxy mode (Pi/OpenCode/any

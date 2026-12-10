@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 
+import pytest
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
@@ -76,15 +77,23 @@ def test_score_chunk_deterministic(similarity, w_sim, w_rec, w_trust):
     similarity=_SIMILARITY,
     trust=_SIMILARITY,
 )
-def test_score_chunk_missing_recency_and_trust_treated_neutrally(similarity, trust):
-    """Unknown recency/trust default to 1.0 (neutral), never penalized to 0."""
-    config = CuratorConfig(weights={"similarity": 0.0, "recency": 1.0, "trust": 0.0})
-    chunk_no_recency = DocumentChunk(text="x", similarity=similarity)
-    assert score_chunk(chunk_no_recency, config) == 1.0
+def test_score_chunk_renormalizes_over_present_signals(similarity, trust):
+    """Missing recency/trust redistribute their weight proportionally instead
+    of silently awarding a free 1.0 floor (v0.5.2 behavior change)."""
+    # Only similarity present → score equals similarity, whatever default weights.
+    chunk = DocumentChunk(text="x", similarity=similarity)
+    default_cfg = CuratorConfig()
+    assert score_chunk(chunk, default_cfg) == pytest.approx(similarity)
 
-    config2 = CuratorConfig(weights={"similarity": 0.0, "recency": 0.0, "trust": 1.0})
-    chunk_no_trust = DocumentChunk(text="x", similarity=similarity)
-    assert score_chunk(chunk_no_trust, config2) == 1.0
+    # Similarity + trust present (no timestamp): 60:20 → 75% / 25%.
+    chunk_with_trust = DocumentChunk(text="x", similarity=similarity, trust_score=trust)
+    sim_w, trust_w = 0.6, 0.2
+    expected = (sim_w * similarity + trust_w * trust) / (sim_w + trust_w)
+    assert score_chunk(chunk_with_trust, default_cfg) == pytest.approx(expected)
+
+    # Similarity weight explicitly 0 and no timestamp/trust → nothing to score.
+    with pytest.raises(ValueError, match="No present signals"):
+        score_chunk(chunk, CuratorConfig(weights={"similarity": 0.0, "recency": 1.0, "trust": 0.0}))
 
 
 @_settings
@@ -94,9 +103,12 @@ def test_score_chunk_missing_recency_and_trust_treated_neutrally(similarity, tru
     "trust": st.floats(min_value=-10.0, max_value=10.0, allow_nan=False),
 }))
 def test_score_chunk_zero_or_negative_weight_sum_raises_cleanly(weights):
-    """Weights summing to <= 0 must raise ValueError, never silently produce
-    NaN/garbage scores."""
-    assume(sum(weights.values()) <= 0)
+    """When NO present signal has positive weight, raise ValueError cleanly
+    (never silently produce NaN/garbage scores)."""
+    # Under present-signal renormalization, a negative weight on an ABSENT
+    # signal doesn't cancel a positive similarity weight — only all-
+    # non-positive weights disable every active signal.
+    assume(all(v <= 0.0 for v in weights.values()))
     config = CuratorConfig(weights=weights)
     chunk = DocumentChunk(text="x", similarity=0.5)
     try:

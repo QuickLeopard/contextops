@@ -17,7 +17,9 @@ from contextops.models import Prompt
 
 
 def test_score_chunk_pure_similarity_when_no_recency_or_trust():
-    """Missing recency/trust are treated neutrally (1.0), not penalized."""
+    """Absent signals are renormalized away; with their weights explicitly 0
+    the score is pure similarity (and with default weights, renormalization
+    now gives the same result — no free 1.0 floor)."""
     config = CuratorConfig(weights={"similarity": 1.0, "recency": 0.0, "trust": 0.0})
     chunk = DocumentChunk(text="hello", similarity=0.8)
     assert score_chunk(chunk, config) == 0.8

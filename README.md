@@ -461,6 +461,9 @@ contextops optimize --from-json my_prompt.json
 # Filter retrieved RAG chunks before optimizing
 contextops curate --chunks retrieved_chunks.json --threshold 0.6
 
+# Tune the threshold against labeled chunks (metadata.is_supporting)
+contextops curate --chunks labeled_chunks.json --tune --target-recall 0.85
+
 # Side-by-side comparison
 contextops compare baseline.json optimized.json
 
