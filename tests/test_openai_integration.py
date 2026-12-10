@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
+pytest.importorskip("openai", reason="OpenAI integration tests require the openai package")
 
 from contextops.integrations.openai import (
     _messages_to_prompt,

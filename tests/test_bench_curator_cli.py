@@ -23,6 +23,11 @@ from contextops_bench.__main__ import (
     _SYNTHETIC_ONLY_DEFAULTS,
 )
 
+requires_litellm = pytest.mark.skipif(
+    __import__("importlib.util", fromlist=["util"]).find_spec("litellm") is None,
+    reason="litellm not installed (integrations extra)",
+)
+
 
 class _FakeClient:
     PROVIDER = "fake"
@@ -68,6 +73,7 @@ def test_default_real_provider_self_judges_with_different_judge_model():
     assert label == "self:claude-sonnet-4-6"
 
 
+@requires_litellm
 def test_litellm_judge_flag_used_when_requested():
     judge, label = _select_curator_judge(
         client=_FakeClient(), model="claude-haiku-4-5", provider="direct_zen",
@@ -77,6 +83,7 @@ def test_litellm_judge_flag_used_when_requested():
     assert label == "litellm:gpt-4o-mini"
 
 
+@requires_litellm
 def test_litellm_judge_wins_over_default_self_judge():
     judge, label = _select_curator_judge(
         client=_FakeClient(), model="claude-haiku-4-5", provider="direct_zen",

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+pytest.importorskip("litellm", reason="LiteLLMJudge tests require the integrations extra")
+
 from contextops.clients import LiteLLMJudge
 
 
