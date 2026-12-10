@@ -581,6 +581,8 @@ all smoke-tested live: [`docs/recipes.md`](docs/recipes.md).
 
 ## 🆚 Comparison
 
+Full page (with "when to use *them* instead"): [`docs/comparison.md`](docs/comparison.md).
+
 | Tool | What it does | Where ContextOps is different |
 |---|---|---|
 | **DSPy** | Auto-rewrites prompt *text* using a dataset | We **reorder sections** — no dataset, no model rewrite |
