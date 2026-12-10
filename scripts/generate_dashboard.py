@@ -115,6 +115,51 @@ def _load_runs() -> list[dict]:
     return runs
 
 
+CANARY_STATE_PATH = ROOT / "bench" / "monitor" / "state.json"
+
+_CANARY_STYLES = {
+    "unchanged": ("✅", "emerald", "behaving as published"),
+    "changed": ("⚠️", "amber", "behavior shifted — see bench/monitor/state.json"),
+    "degraded": ("🚨", "red", "caching stopped engaging — investigate before trusting these numbers"),
+}
+
+
+def _load_canary() -> dict | None:
+    """Read the weekly cache-monitor state, or None if it has never run."""
+    try:
+        data = json.loads(CANARY_STATE_PATH.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _render_canary_banner(state: dict | None) -> str:
+    """One-line freshness proof under the header: when caching was last
+    re-verified and whether provider behavior still matches the published
+    numbers. Empty string when the canary has never run."""
+    if not state or not state.get("measured_at"):
+        return ""
+    status = str(state.get("status") or "unchanged")
+    emoji, color, note = _CANARY_STYLES.get(status, _CANARY_STYLES["changed"])
+    try:
+        measured = datetime.fromisoformat(str(state["measured_at"]))
+        when = measured.strftime("%A")  # e.g. "Monday"
+    except ValueError:
+        when = str(state["measured_at"])[:10]
+    hit = state.get("hit_rate")
+    hit_str = f" · {float(hit):.1%} probe hit rate" if hit is not None else ""
+    provider = state.get("provider", "")
+    model = state.get("model", "")
+    who = f"{provider}/{model}" if provider and model else "provider"
+    return (
+        f'<div class="mb-6 flex items-center gap-2 rounded-xl border '
+        f'border-{color}-200 bg-{color}-50 px-4 py-3 text-sm text-{color}-800">'
+        f'<span class="text-base">{emoji}</span>'
+        f'<span><strong>Canary:</strong> {who} caching re-verified {when}'
+        f"{hit_str} · {note}</span></div>"
+    )
+
+
 def _load_curator_runs() -> list[dict]:
     """Load `bench/results/*.curator_summary.json` (RAG curator bench results).
 
@@ -356,6 +401,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </p>
     </header>
 
+    __CANARY_BANNER__
+
     <section class="grid grid-cols-1 md:grid-cols-6 gap-4 mb-10">
       <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-200">
         <p class="text-sm font-medium text-slate-500">Runs</p>
@@ -577,6 +624,7 @@ def main() -> None:
 
     html = (
         HTML_TEMPLATE
+        .replace("__CANARY_BANNER__", _render_canary_banner(_load_canary()))
         .replace("__RUNS__", str(stats["runs"]))
         .replace("__VERIFIED__", str(stats["verified"]))
         .replace("__WINS__", str(stats["wins"]))

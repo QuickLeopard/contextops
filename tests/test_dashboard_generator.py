@@ -272,6 +272,96 @@ def test_render_curator_section_missing_quality_gate_renders_na_badge():
     assert ">n/a<" in html
 
 
+def test_canary_banner_renders_status_styles(tmp_path):
+    from scripts.generate_dashboard import _render_canary_banner
+
+    ok = _render_canary_banner({
+        "status": "unchanged", "hit_rate": 0.9977,
+        "provider": "direct_zen", "model": "claude-haiku-4-5",
+        "measured_at": "2026-12-09T06:23:00+00:00",
+    })
+    assert "Canary" in ok and "✅" in ok and "99.8%" in ok and "Wednesday" in ok
+    assert "border-emerald-200" in ok
+
+    degraded = _render_canary_banner({
+        "status": "degraded", "hit_rate": 0.0,
+        "provider": "direct_zen", "model": "claude-haiku-4-5",
+        "measured_at": "2026-12-15T06:23:00+00:00",
+    })
+    assert "🚨" in degraded and "border-red-200" in degraded and "stopped engaging" in degraded
+
+    changed = _render_canary_banner({
+        "status": "changed", "hit_rate": 0.5,
+        "provider": "p", "model": "m", "measured_at": "2026-12-15T06:23:00+00:00",
+    })
+    assert "⚠️" in changed and "border-amber-200" in changed
+
+    assert _render_canary_banner(None) == ""
+    assert _render_canary_banner({}) == ""
+
+
+def test_generate_dashboard_includes_canary_banner(tmp_path, monkeypatch):
+    """End-to-end: a monitor state file produces the banner in the page."""
+    results_dir = tmp_path / "bench" / "results"
+    monitor_dir = tmp_path / "bench" / "monitor"
+    results_dir.mkdir(parents=True)
+    monitor_dir.mkdir(parents=True)
+    summary = {
+        "optimized": {"n": 10, "cache_hit_rate_mean": 0.78, "cost_usd_per_call": 0.001,
+                      "latency_ms_p50": 100.0},
+        "baseline": {"n": 10, "cache_hit_rate_mean": 0.05, "cost_usd_per_call": 0.005,
+                     "latency_ms_p50": 120.0},
+        "delta": {"cache_hit_rate_delta": 0.73, "cost_per_call_delta_usd": -0.004,
+                  "prompt_tokens_delta_mean": -2.0},
+    }
+    (results_dir / "cloud_openai_gpt-4o-mini.summary.json").write_text(json.dumps(summary))
+    (monitor_dir / "state.json").write_text(json.dumps({
+        "status": "unchanged", "hit_rate": 0.9977,
+        "provider": "direct_zen", "model": "claude-haiku-4-5",
+        "measured_at": "2026-12-09T06:23:00+00:00",
+    }))
+
+    output_dir = tmp_path / "docs" / "dashboard"
+
+    import scripts.generate_dashboard as gen
+
+    monkeypatch.setattr(gen, "ROOT", tmp_path)
+    monkeypatch.setattr(gen, "RESULTS_DIR", results_dir)
+    monkeypatch.setattr(gen, "OUTPUT_DIR", output_dir)
+    monkeypatch.setattr(gen, "CANARY_STATE_PATH", monitor_dir / "state.json")
+    gen.main()
+
+    html = (output_dir / "index.html").read_text()
+    assert "Canary" in html and "99.8%" in html
+
+
+def test_generate_dashboard_no_canary_state_no_banner(tmp_path, monkeypatch):
+    results_dir = tmp_path / "bench" / "results"
+    results_dir.mkdir(parents=True)
+    summary = {
+        "optimized": {"n": 10, "cache_hit_rate_mean": 0.78, "cost_usd_per_call": 0.001,
+                      "latency_ms_p50": 100.0},
+        "baseline": {"n": 10, "cache_hit_rate_mean": 0.05, "cost_usd_per_call": 0.005,
+                     "latency_ms_p50": 120.0},
+        "delta": {"cache_hit_rate_delta": 0.73, "cost_per_call_delta_usd": -0.004,
+                  "prompt_tokens_delta_mean": -2.0},
+    }
+    (results_dir / "cloud_openai_gpt-4o-mini.summary.json").write_text(json.dumps(summary))
+
+    output_dir = tmp_path / "docs" / "dashboard"
+
+    import scripts.generate_dashboard as gen
+
+    monkeypatch.setattr(gen, "ROOT", tmp_path)
+    monkeypatch.setattr(gen, "RESULTS_DIR", results_dir)
+    monkeypatch.setattr(gen, "OUTPUT_DIR", output_dir)
+    monkeypatch.setattr(gen, "CANARY_STATE_PATH", tmp_path / "bench" / "monitor" / "state.json")
+    gen.main()
+
+    html = (output_dir / "index.html").read_text()
+    assert "Canary" not in html
+
+
 def test_generate_dashboard_script_produces_html(tmp_path, monkeypatch):
     """End-to-end test: run the generator module against a fake bench directory."""
     results_dir = tmp_path / "bench" / "results"
