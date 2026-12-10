@@ -697,7 +697,7 @@ external JS/CSS), safe for `Content-Security-Policy`-strict deployments.
 
 ---
 
-## � Access control (v1.0 Track B, in progress)
+## 🔐 Access control (v1.0 Track B, in progress)
 
 Tag prompt sections with required roles and ContextOps will redact disallowed
 content *before* optimizing or sending anything to the LLM:
@@ -722,7 +722,7 @@ For library use, see `contextops.access.apply_access_policy()` and
 
 ---
 
-## ��️ Roadmap
+## 🗺️ Roadmap
 
 - ✅ **v0.1** — reorder, token count, SQLite logger, CLI
 - ✅ **v0.2** — LLM-as-judge eval + A/B testing + dataset loaders
