@@ -95,6 +95,24 @@ The proxy reorders system prompts that arrive inside `messages`
 (harness-style) and applies the `cache_control` marker that Anthropic
 requires for caching — most raw-API callers never send it.
 
+## Anthropic SDK patch (native, no proxy)
+
+If you call the Anthropic Python SDK directly, you can skip the proxy and
+patch the client in one line:
+
+```python
+import anthropic
+from contextops.integrations.anthropic import patch
+
+client = anthropic.Anthropic()
+patch(client)
+```
+
+Hoists in-message system prompts into the top-level `system` field, applies
+`cache_control: ephemeral` (without which Anthropic caching never engages),
+and logs true prompt volume to the local SQLite DB. Tool-use blocks are
+passed through verbatim. Synchronous non-streaming `messages.create` only.
+
 ## LiteLLM
 
 LiteLLM doesn't need the proxy — it has a dedicated first-party callback:

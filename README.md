@@ -249,6 +249,7 @@ your provider, or feed your observed rates back into the estimator with
 | **Estimator calibration** | `contextops calibrate` replaces the built-in hit-rate estimate with the rate *observed* in your own call log (token-weighted, per model, refuses below 20 calls). |
 | **LiteLLM auto-log (opt)** | One line to auto-log every litellm call. `pip install "contextops[integrations]"` |
 | **OpenAI SDK patch (opt)** | One line to reorder + log every `openai.OpenAI().chat.completions.create` call. |
+| **Anthropic SDK patch** | One line to hoist system prompts, apply `cache_control`, and log every `anthropic.Anthropic().messages.create` call. |
 | **Local proxy mode** | `contextops proxy` — an Anthropic/OpenAI-compatible endpoint any harness can point its base URL at (Pi `models.json`, OpenCode config, `*_BASE_URL` env vars): reordering + cache markers + logging with zero code changes in the tool. |
 | **Caching canary** | Weekly automated probe (`.github/workflows/cache-monitor.yml`) that re-verifies provider caching behavior against stored state and files an issue if it silently changes. Recipes: [`docs/recipes.md`](docs/recipes.md). |
 | **Public benchmark dashboard** | Auto-generated HTML dashboard from `bench/results/*.summary.json` (cache/cost) and `*.curator_summary.json` (RAG curator: token/quality impact). Published at **https://quickleopard.github.io/contextops/** (see [Dashboard hosting](#-dashboard-hosting)). |
@@ -529,6 +530,38 @@ To unpatch:
 from contextops.integrations.openai import unpatch
 unpatch(client)
 ```
+
+### 8b. Patch the Anthropic SDK for automatic cache-marking + logging
+
+The Anthropic equivalent — native API users don't need the proxy:
+
+```python
+import anthropic
+from contextops.integrations.anthropic import patch
+
+client = anthropic.Anthropic()
+patch(client)
+
+# Generic harnesses often append system last — the patch hoists it into
+# the top-level `system` field and applies `cache_control` (the switch
+# Anthropic requires before prompt caching can engage).
+client.messages.create(
+    model="claude-haiku-4-5",
+    max_tokens=512,
+    messages=[
+        {"role": "user", "content": "What's the weather in Berlin?"},
+        {"role": "system", "content": "You are a weather assistant."},
+    ],
+)
+# Logged with TRUE prompt volume (input + cache_read + cache_creation),
+# so `contextops doctor` / `calibrate` see your real cache hit rate.
+```
+
+Tool-use conversations (`tool_use` / `tool_result` blocks) are passed
+through verbatim — never flattened into text. Unpatch with
+`from contextops.integrations.anthropic import unpatch; unpatch(client)`.
+Scope: synchronous non-streaming `messages.create` (matching the OpenAI
+patch).
 
 ### 9. Proxy mode — point any harness at ContextOps (no code changes)
 
